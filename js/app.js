@@ -338,7 +338,7 @@
     const kindSeg = seg('kind', [['mix', 'Recipe'], ['colourway', 'Colourway'], ['gradient', 'Gradient'], ['powder', 'Dry powder (speckle)']], p.kind);
     let what = '';
     if (p.kind === 'mix' || p.kind === 'powder') {
-      what = `<div class="field"><span>Start from a recipe</span><input list="recipe-names" id="f-recipe" placeholder="e.g. M100_C400_Y200" value="${esc(DC.nameOf(p.base))}" autocomplete="off" aria-label="Recipe name"></div>${recipeDatalist()}
+      what = `<div class="field"><span id="f-recipe-label">Start from a recipe</span><div class="combo"><input id="f-recipe" role="combobox" aria-labelledby="f-recipe-label" aria-autocomplete="list" aria-expanded="false" aria-controls="f-recipe-list" placeholder="Search: M100, C400 Y200, a colourway run…" value="${esc(DC.nameOf(p.base))}" autocomplete="off" spellcheck="false"><div class="combo-list" id="f-recipe-list" role="listbox" hidden></div></div></div>
         <p class="label">Base recipe, DOS %</p>${dyeRows('base', p.base)}
         <p class="label" style="margin-top:12px">Tweak with other dyes, DOS %</p>${dyeRows('tweak', p.tweak)}
         <p class="namepreview">${nameWrap(planTitle(p))}</p>`;
@@ -397,6 +397,7 @@
   }
   function wirePlanForm() {
     const form = $('#planform'); if (!form) return;
+    wireRecipePicker(d => { F.plan.base = DC.clean(d); const y = scrollY; viewRuns(route()); scrollTo(0, y); });
     const refresh = (all) => { if (all) { const y = scrollY; viewRuns(route()); scrollTo(0, y); } else { $('#f-amounts').innerHTML = planAmounts(); const sv = $('#split-view'); if (sv && F.plan.split) sv.innerHTML = F.plan.split.sections?.length ? splitBlock(F.plan.split, F.plan.cw.slots, null) : ''; const np = form.querySelector('.namepreview'); if (np) np.innerHTML = nameWrap(planTitle(F.plan)); } };
     form.addEventListener('input', e => {
       const t = e.target, p = F.plan;
@@ -415,13 +416,49 @@
     });
     form.addEventListener('change', e => {
       const t = e.target, p = F.plan;
-      if (t.id === 'f-recipe') { const d = recipeByName(t.value); if (d) { p.base = d; refresh(true); } else if (t.value.trim()) toast('That name does not match the dye codes. Use e.g. M100_C400_Y200.'); }
-      else if (t.dataset.dye) { const which = t.dataset.dye, old = t.dataset.old, v = p[which][old]; delete p[which][old]; p[which][t.value] = (p[which][t.value] || 0) + v; refresh(true); }
+      if (t.dataset.dye) { const which = t.dataset.dye, old = t.dataset.old, v = p[which][old]; delete p[which][old]; p[which][t.value] = (p[which][t.value] || 0) + v; refresh(true); }
       else if (t.id === 'f-cw') { const c = cwById(t.value); p.cw = c ? { id: c.id, name: c.name, slots: JSON.parse(JSON.stringify(c.slots)) } : null; p.split = null; refresh(true); }
       else if (t.id === 'f-gno') { p.gradient.no = t.value; refresh(); }
       else if (t.id === 'f-yarn') { F.yarn = t.value; if (p.split && YARN[t.value] && !p.split.mPer100) { p.split.mPer100 = YARN[t.value].m; redrawSplit(); } refresh(true); }
       else if (t.id === 's-bal') { p.split.balance = t.checked; redrawSplit(); refresh(); }
     });
+  }
+
+  // ---------- searchable recipe picker ----------
+  function recipeChoices() {
+    const out = [], seen = new Set();
+    const push = (d, src) => { const rid = DC.ridOf(d); if (!rid || seen.has(rid)) return; seen.add(rid); const name = DC.nameOf(d); out.push({ d, rid, name, src, key: name.toLowerCase().replace(/[_\s]/g, '') }); };
+    for (const r of D.recipe.values()) push(DC.clean(r.dyes), 'Saved');
+    for (const run of D.run.values()) push(resultMix(run), 'From your runs');
+    for (const d of REF.recipes) push(d, inCube(d) ? 'Cube' : 'Built in');
+    return out;
+  }
+  function wireRecipePicker(onPick) {
+    const inp = $('#f-recipe'), list = $('#f-recipe-list'); if (!inp) return;
+    let items = [], active = -1;
+    const show = () => {
+      const q = inp.value.toLowerCase().split(/[\s_,+]+/).filter(Boolean);
+      const all = recipeChoices();
+      items = (q.length ? all.filter(c => q.every(t => c.key.includes(t))) : all)
+        .sort((a, b) => (q[0] && b.key.startsWith(q[0])) - (q[0] && a.key.startsWith(q[0])) || ['Saved', 'From your runs', 'Cube', 'Built in'].indexOf(a.src) - ['Saved', 'From your runs', 'Cube', 'Built in'].indexOf(b.src)).slice(0, 60);
+      active = items.length ? 0 : -1;
+      list.innerHTML = items.length ? items.map((c, i) => `<div class="opt" role="option" id="f-opt-${i}" data-i="${i}" aria-selected="${i === active}">${bob(swatchOf(c.d))}<span><b>${nameWrap(c.name)}</b><small>${esc(c.src)} · ${Object.entries(c.d).sort((a, b) => DC.idx(a[0]) - DC.idx(b[0])).map(([no, v]) => esc(code(no)) + ' ' + pct(v)).join(', ')}</small></span></div>`).join('') + (items.length === 60 ? '<p class="opt-more">Type more to narrow the list.</p>' : '')
+        : '<p class="opt-more">No recipe matches. Build it with the dye rows below.</p>';
+      list.hidden = false; inp.setAttribute('aria-expanded', 'true'); mark();
+    };
+    const hide = () => { list.hidden = true; inp.setAttribute('aria-expanded', 'false'); inp.removeAttribute('aria-activedescendant'); };
+    const mark = () => { list.querySelectorAll('.opt').forEach((o, i) => o.setAttribute('aria-selected', i === active)); if (active >= 0) { inp.setAttribute('aria-activedescendant', 'f-opt-' + active); list.querySelector('#f-opt-' + active)?.scrollIntoView({ block: 'nearest' }); } };
+    const pick = i => { const c = items[i]; if (!c) return; hide(); onPick(c.d); };
+    inp.addEventListener('focus', () => { inp.select(); show(); });
+    inp.addEventListener('input', show);
+    inp.addEventListener('blur', () => setTimeout(hide, 120));
+    inp.addEventListener('keydown', e => {
+      if (e.key === 'ArrowDown') { e.preventDefault(); if (list.hidden) show(); else { active = Math.min(items.length - 1, active + 1); mark(); } }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); active = Math.max(0, active - 1); mark(); }
+      else if (e.key === 'Enter') { e.preventDefault(); if (!list.hidden && active >= 0) pick(active); else { const d = recipeByName(inp.value); if (d) onPick(d); } }
+      else if (e.key === 'Escape') { hide(); }
+    });
+    list.addEventListener('pointerdown', e => { const o = e.target.closest('.opt'); if (!o) return; e.preventDefault(); pick(+o.dataset.i); });
   }
 
   // ---------- log a pass (new or edit) ----------
