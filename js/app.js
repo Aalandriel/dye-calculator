@@ -331,6 +331,8 @@
   function recipeDatalist() {
     return `<datalist id="recipe-names">${[...allRecipes().values()].map(r => `<option value="${esc(DC.nameOf(r.dyes))}">`).join('')}</datalist>`;
   }
+  const yarnLabel = c => YARN[c] ? `${YARN[c].name} · ${c}` : '';
+  const yarnCombo = label => `<div class="field"><span id="f-yarn-label">${esc(label)}</span><div class="combo"><input id="f-yarn" role="combobox" aria-labelledby="f-yarn-label" aria-autocomplete="list" aria-expanded="false" aria-controls="f-yarn-list" placeholder="Search: name, code, fibre, weight" value="${esc(yarnLabel(F.yarn))}" autocomplete="off" spellcheck="false"><div class="combo-list" id="f-yarn-list" role="listbox" hidden></div></div></div>`;
   function planForm(run) {
     if (!F || F.runId !== (run ? run._id : null)) F = startForm(run);
     const p = F.plan, s = S();
@@ -352,9 +354,9 @@
         <label class="field"><span>Steps, DOS % (comma separated)</span><input id="f-gsteps" value="${esc(gd.steps.join(', '))}"></label>`;
     }
     const yarnSec = F.isNew ? `<h3>Yarn</h3><div class="seg">${seg('source', [['stock', 'From my stock'], ['brought', 'Brought to me']], F.source)}</div>
-      ${F.source === 'stock' ? `<div class="inline"><label class="field"><span>Yarn (only yarn with skeins to dye)</span><select id="f-yarn"><option value="">Choose yarn</option>${stockYarns.map(c => `<option value="${esc(c)}" ${c === F.yarn ? 'selected' : ''}>${esc(YARN[c].name)} · ${esc(c)} · ${DC.toDye(stockOf(c), retainOf(c))} to dye</option>`).join('')}</select></label>
-        <label class="field" style="flex:0 0 120px"><span>Skeins from stock</span><input id="f-skeins" inputmode="numeric" value="${F.skeins}"></label></div>${stockYarns.length ? '' : '<p class="small muted">No yarn with skeins to dye. Add stock under Yarn, or choose Brought to me.</p>'}`
-      : `<div class="inline"><label class="field"><span>Whose yarn</span><input id="f-owner" value="${esc(F.owner)}" placeholder="Name"></label><label class="field"><span>Yarn (any CWC yarn)</span><select id="f-yarn"><option value="">Not a CWC yarn</option>${REF.yarns.map(y => `<option value="${esc(y[0])}" ${y[0] === F.yarn ? 'selected' : ''}>${esc(y[1])} · ${esc(y[0])}</option>`).join('')}</select></label></div>
+      ${F.source === 'stock' ? `${yarnCombo('Yarn (only yarn with skeins to dye)')}
+        <label class="field" style="max-width:180px"><span>Skeins from stock</span><input id="f-skeins" inputmode="numeric" value="${F.skeins}"></label>${stockYarns.length ? '' : '<p class="small muted">No yarn with skeins to dye. Add stock under Yarn, or choose Brought to me.</p>'}`
+      : `<label class="field" style="max-width:320px"><span>Whose yarn</span><input id="f-owner" value="${esc(F.owner)}" placeholder="Name"></label>${yarnCombo('Yarn (any CWC yarn)')}
         <label class="field"><span>Or describe the yarn</span><input id="f-ytext" value="${esc(F.yarnText)}" placeholder="e.g. her undyed sock yarn, 75/25"></label>`}` : '';
     const weightField = p.kind === 'gradient' ? '' : `<label class="field" style="max-width:180px"><span>Yarn weight, g</span><input id="f-weight" inputmode="decimal" value="${F.weight}"></label>`;
     return `<article class="runcard"><div class="head"><div><h2>${F.isNew ? 'Plan a run' : F.hasPasses ? 'Plan the next pass' : 'Change the plan'}</h2>${!F.isNew ? `<p>${nameWrap(runTitle(D.run.get(F.runId)))}</p>` : ''}</div></div>
@@ -398,6 +400,7 @@
   function wirePlanForm() {
     const form = $('#planform'); if (!form) return;
     wireRecipePicker(d => { F.plan.base = DC.clean(d); const y = scrollY; viewRuns(route()); scrollTo(0, y); });
+    wireYarnPicker(c => { const p = F.plan; F.yarn = c; if (p.split && YARN[c] && !p.split.mPer100) { p.split.mPer100 = YARN[c].m; redrawSplit(); } refresh(true); });
     const refresh = (all) => { if (all) { const y = scrollY; viewRuns(route()); scrollTo(0, y); } else { $('#f-amounts').innerHTML = planAmounts(); const sv = $('#split-view'); if (sv && F.plan.split) sv.innerHTML = F.plan.split.sections?.length ? splitBlock(F.plan.split, F.plan.cw.slots, null) : ''; const np = form.querySelector('.namepreview'); if (np) np.innerHTML = nameWrap(planTitle(F.plan)); } };
     form.addEventListener('input', e => {
       const t = e.target, p = F.plan;
@@ -419,12 +422,42 @@
       if (t.dataset.dye) { const which = t.dataset.dye, old = t.dataset.old, v = p[which][old]; delete p[which][old]; p[which][t.value] = (p[which][t.value] || 0) + v; refresh(true); }
       else if (t.id === 'f-cw') { const c = cwById(t.value); p.cw = c ? { id: c.id, name: c.name, slots: JSON.parse(JSON.stringify(c.slots)) } : null; p.split = null; refresh(true); }
       else if (t.id === 'f-gno') { p.gradient.no = t.value; refresh(); }
-      else if (t.id === 'f-yarn') { F.yarn = t.value; if (p.split && YARN[t.value] && !p.split.mPer100) { p.split.mPer100 = YARN[t.value].m; redrawSplit(); } refresh(true); }
       else if (t.id === 's-bal') { p.split.balance = t.checked; redrawSplit(); refresh(); }
     });
   }
 
-  // ---------- searchable recipe picker ----------
+  // ---------- searchable pickers ----------
+  // Generic combobox: find(q) returns [{html, group?, value}], onPick(value); onEnter(text) for a typed value with no list open.
+  function wireCombo(inp, list, { find, onPick, onEnter, keepText }) {
+    if (!inp) return;
+    let items = [], active = -1;
+    const pre = inp.id + '-opt-';
+    const show = (all) => {
+      const q = all === true ? [] : inp.value.toLowerCase().split(/[\s_,+·]+/).filter(Boolean);
+      const r = find(q); items = r.items; active = items.findIndex(c => !c.empty); if (active < 0) active = items.length ? 0 : -1;
+      let html = '', g = null;
+      items.forEach((c, i) => {
+        if (c.group && c.group !== g) { g = c.group; html += `<p class="opt-group" role="presentation">${esc(g)}</p>`; }
+        html += `<div class="opt" role="option" id="${pre}${i}" data-i="${i}" aria-selected="false">${c.html}</div>`;
+      });
+      list.innerHTML = html + (r.note ? `<p class="opt-more">${r.note}</p>` : '');
+      list.hidden = false; inp.setAttribute('aria-expanded', 'true'); mark();
+    };
+    const hide = () => { list.hidden = true; inp.setAttribute('aria-expanded', 'false'); inp.removeAttribute('aria-activedescendant'); };
+    const mark = () => { list.querySelectorAll('.opt').forEach(o => o.setAttribute('aria-selected', +o.dataset.i === active)); if (active >= 0) { inp.setAttribute('aria-activedescendant', pre + active); list.querySelector('#' + pre + active)?.scrollIntoView({ block: 'nearest' }); } };
+    const pick = i => { const c = items[i]; if (!c) return; hide(); onPick(c.value); };
+    inp.addEventListener('focus', () => { inp.select(); show(true); if (innerWidth < 720) inp.scrollIntoView({ block: 'start', behavior: 'smooth' }); });
+    inp.addEventListener('input', () => show());
+    inp.addEventListener('blur', () => setTimeout(() => { hide(); if (keepText) inp.value = keepText(); }, 120));
+    inp.addEventListener('keydown', e => {
+      if (e.key === 'ArrowDown') { e.preventDefault(); if (list.hidden) show(true); else { active = Math.min(items.length - 1, active + 1); mark(); } }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); active = Math.max(0, active - 1); mark(); }
+      else if (e.key === 'Enter') { e.preventDefault(); if (!list.hidden && active >= 0) pick(active); else if (onEnter) onEnter(inp.value); }
+      else if (e.key === 'Escape') { hide(); }
+    });
+    list.addEventListener('pointerdown', e => { const o = e.target.closest('.opt'); if (!o) return; e.preventDefault(); pick(+o.dataset.i); });
+  }
+  const RSRC = ['Saved', 'From your runs', 'Cube', 'Built in'];
   function recipeChoices() {
     const out = [], seen = new Set();
     const push = (d, src) => { const rid = DC.ridOf(d); if (!rid || seen.has(rid)) return; seen.add(rid); const name = DC.nameOf(d); out.push({ d, rid, name, src, key: name.toLowerCase().replace(/[_\s]/g, '') }); };
@@ -434,31 +467,42 @@
     return out;
   }
   function wireRecipePicker(onPick) {
-    const inp = $('#f-recipe'), list = $('#f-recipe-list'); if (!inp) return;
-    let items = [], active = -1;
-    const show = () => {
-      const q = inp.value.toLowerCase().split(/[\s_,+]+/).filter(Boolean);
-      const all = recipeChoices();
-      items = (q.length ? all.filter(c => q.every(t => c.key.includes(t))) : all)
-        .sort((a, b) => (q[0] && b.key.startsWith(q[0])) - (q[0] && a.key.startsWith(q[0])) || ['Saved', 'From your runs', 'Cube', 'Built in'].indexOf(a.src) - ['Saved', 'From your runs', 'Cube', 'Built in'].indexOf(b.src)).slice(0, 60);
-      active = items.length ? 0 : -1;
-      list.innerHTML = items.length ? items.map((c, i) => `<div class="opt" role="option" id="f-opt-${i}" data-i="${i}" aria-selected="${i === active}">${bob(swatchOf(c.d))}<span><b>${nameWrap(c.name)}</b><small>${esc(c.src)} · ${Object.entries(c.d).sort((a, b) => DC.idx(a[0]) - DC.idx(b[0])).map(([no, v]) => esc(code(no)) + ' ' + pct(v)).join(', ')}</small></span></div>`).join('') + (items.length === 60 ? '<p class="opt-more">Type more to narrow the list.</p>' : '')
-        : '<p class="opt-more">No recipe matches. Build it with the dye rows below.</p>';
-      list.hidden = false; inp.setAttribute('aria-expanded', 'true'); mark();
-    };
-    const hide = () => { list.hidden = true; inp.setAttribute('aria-expanded', 'false'); inp.removeAttribute('aria-activedescendant'); };
-    const mark = () => { list.querySelectorAll('.opt').forEach((o, i) => o.setAttribute('aria-selected', i === active)); if (active >= 0) { inp.setAttribute('aria-activedescendant', 'f-opt-' + active); list.querySelector('#f-opt-' + active)?.scrollIntoView({ block: 'nearest' }); } };
-    const pick = i => { const c = items[i]; if (!c) return; hide(); onPick(c.d); };
-    inp.addEventListener('focus', () => { inp.select(); show(); });
-    inp.addEventListener('input', show);
-    inp.addEventListener('blur', () => setTimeout(hide, 120));
-    inp.addEventListener('keydown', e => {
-      if (e.key === 'ArrowDown') { e.preventDefault(); if (list.hidden) show(); else { active = Math.min(items.length - 1, active + 1); mark(); } }
-      else if (e.key === 'ArrowUp') { e.preventDefault(); active = Math.max(0, active - 1); mark(); }
-      else if (e.key === 'Enter') { e.preventDefault(); if (!list.hidden && active >= 0) pick(active); else { const d = recipeByName(inp.value); if (d) onPick(d); } }
-      else if (e.key === 'Escape') { hide(); }
+    wireCombo($('#f-recipe'), $('#f-recipe-list'), {
+      find: q => {
+        const all = recipeChoices();
+        const hits = (q.length ? all.filter(c => q.every(t => c.key.includes(t))) : all)
+          .sort((a, b) => (q[0] && b.key.startsWith(q[0])) - (q[0] && a.key.startsWith(q[0])) || RSRC.indexOf(a.src) - RSRC.indexOf(b.src)).slice(0, 60);
+        return {
+          items: hits.map(c => ({ value: c.d, html: `${bob(swatchOf(c.d))}<span><b>${nameWrap(c.name)}</b><small>${esc(c.src)} · ${Object.entries(c.d).sort((a, b) => DC.idx(a[0]) - DC.idx(b[0])).map(([no, v]) => esc(code(no)) + ' ' + pct(v)).join(', ')}</small></span>` })),
+          note: !hits.length ? 'No recipe matches. Build it with the dye rows below.' : hits.length === 60 ? 'Type more to narrow the list.' : ''
+        };
+      },
+      onPick,
+      onEnter: text => { const d = recipeByName(text); if (d) onPick(d); }
     });
-    list.addEventListener('pointerdown', e => { const o = e.target.closest('.opt'); if (!o) return; e.preventDefault(); pick(+o.dataset.i); });
+  }
+  // Thinnest first; anything not listed goes last in the order it appears.
+  const WEIGHT_ORDER = ['Lace', '4 ply / sock', 'Sport', 'DK', 'Aran', 'Chunky', 'Sock blank', 'Embroidery', 'Fabric', 'Tops'];
+  const wRank = w => { const i = WEIGHT_ORDER.indexOf(w); return i < 0 ? 99 : i; };
+  function wireYarnPicker(onPick) {
+    const inp = $('#f-yarn'); if (!inp) return;
+    const fromStock = F.source === 'stock';
+    wireCombo(inp, $('#f-yarn-list'), {
+      find: q => {
+        let ys = REF.yarns.map(y => YARN[y[0]]).filter(y => !fromStock || DC.toDye(stockOf(y.code), retainOf(y.code)) > 0 || y.code === F.yarn);
+        if (q.length) ys = ys.filter(y => { const k = (y.code + ' ' + y.name + ' ' + y.comp + ' ' + y.weight).toLowerCase(); return q.every(t => k.includes(t)); });
+        ys = ys.map((y, i) => [y, i]).sort((a, b) => wRank(a[0].weight) - wRank(b[0].weight) || a[1] - b[1]).map(x => x[0]);
+        const items = ys.map(y => {
+          const sw = DC.superwash(y.comp), toDye = DC.toDye(stockOf(y.code), retainOf(y.code));
+          const bits = [y.code, y.g ? y.g + ' g' : '', y.m ? y.m + ' m/100 g' : '', sw === 'yes' ? 'superwash' : sw === 'part' ? 'part superwash' : sw === 'no' ? 'not superwash' : '', toDye ? toDye + ' to dye' : ''].filter(Boolean);
+          return { value: y.code, group: y.weight || 'Other', html: `<span><b>${esc(y.name)}</b><small>${esc(bits.join(' · '))}</small></span>` };
+        });
+        if (!fromStock && !q.length) items.unshift({ value: '', html: '<span><b>Not a CWC yarn</b><small>Describe it in the box below</small></span>' });
+        return { items, note: items.length ? '' : fromStock ? 'No yarn with skeins to dye matches.' : 'No CWC yarn matches. Describe it in the box below.' };
+      },
+      onPick,
+      keepText: () => yarnLabel(F.yarn)
+    });
   }
 
   // ---------- log a pass (new or edit) ----------
