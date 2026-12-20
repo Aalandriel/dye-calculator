@@ -116,14 +116,17 @@
 
   // ---------- colourways, gradients (rules 18–19) ----------
   function colourwayShares(slots, yarnG, split) {
-    if (split && split.weighed && split.weighed.some(x => x > 0))
-      return slots.map((sl, i) => ({ ...sl, g: +split.weighed[i] || 0, from: 'weighed' }));
+    // weighed grams win where entered (rule 26), then the split plan's expected grams (rule 25), then repeats (rule 18)
+    let base;
     if (split && split.sections && split.sections.length) {
       const exp = splitExpected(split);
-      return slots.map((sl, i) => ({ ...sl, g: exp.grams[i] || 0, from: 'split' }));
+      base = slots.map((sl, i) => ({ ...sl, g: exp.grams[i] || 0, from: 'split' }));
+    } else {
+      const tot = slots.reduce((a, x) => a + (+x.repeats || 0), 0) || 1;
+      base = slots.map(sl => ({ ...sl, g: yarnG * (+sl.repeats || 0) / tot, from: 'repeats' }));
     }
-    const tot = slots.reduce((a, x) => a + (+x.repeats || 0), 0) || 1;
-    return slots.map(sl => ({ ...sl, g: yarnG * (+sl.repeats || 0) / tot, from: 'repeats' }));
+    const w = (split && split.weighed) || [];
+    return base.map((x, i) => (+w[i] > 0 ? { ...x, g: +w[i], from: 'weighed' } : x));
   }
   function gradientRows(no, steps, yarnG, s) {
     const rows = steps.filter(x => x > 0).map(dos => ({ no, dos, ...amount(dyeG(yarnG, dos), s) }));
@@ -272,9 +275,23 @@
     return { recipes, colourways, runs, passes, stock, settings, warnings };
   }
 
+  // ---------- on-screen colour guess (never shown as accurate) ----------
+  function mixColour(dyes) {
+    const d = clean(dyes); let r = 1, g = 1, b = 1, any = false;
+    for (const [no, dos] of Object.entries(d)) {
+      const hex = BYNO[no]?.hex; if (!hex) continue; any = true;
+      const k = Math.min(2.2, Math.sqrt(dos) * 1.4);
+      const c = [1, 3, 5].map(i => 0.12 + 0.88 * parseInt(hex.substr(i, 2), 16) / 255);
+      r *= c[0] ** k; g *= c[1] ** k; b *= c[2] ** k;
+    }
+    if (!any) return '#f4f2ee';
+    const h = v => Math.round(Math.min(1, v) * 255).toString(16).padStart(2, '0');
+    return '#' + h(r) + h(g) + h(b);
+  }
+
   root.DC = { DEFAULTS, setDyes, get DYES() { return DYES; }, get BYNO() { return BYNO; }, get ORDER() { return ORDER; },
     clean, nameOf, ridOf, parseRid, parseName, add, units, idx,
     dyeG, mlOf, strengths, pickStrength, amount, colourRows, batches,
     colourwayShares, gradientRows, rng, skeinLength, drawSplit, splitExpected,
-    passMix, runMix, superwash, toDye, importOld };
+    passMix, runMix, superwash, toDye, importOld, mixColour };
 })(typeof window !== 'undefined' ? window : globalThis);
