@@ -14,3 +14,7 @@ Open it from its GitHub Pages address, or serve this folder with any static file
 - `js/store.js`: storage (PouchDB), export and import.
 - `data/ref.json`: reference data: Jacquard dyes, cube recipes, built-in colourways and the CWC yarn list (no prices).
 - `vendor/`: PouchDB 9.0.0 (Apache 2.0), shipped here so the app never loads code from another site.
+
+## Licence
+
+GNU GPL 3.0, see `LICENSE`. PouchDB in `vendor/` is Apache 2.0, which is compatible with GPL 3.0.
