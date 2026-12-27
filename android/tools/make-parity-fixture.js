@@ -19,7 +19,14 @@ for (let i = 0; i < 150; i++) {
 const settings = [S, { ...S, main: 0.5, others: [1, 0.1] }, { ...S, minWeigh: 0.01, lo: 5, hi: 50, maxMl: 250 }];
 const out = {
   settings,
-  recipes: mixes.map(m => ({ mix: m, name: DC.nameOf(m), id: DC.ridOf(m), parsed: DC.ridOf(DC.parseName(DC.nameOf(m)) || {}), colour: DC.mixColour(m) })),
+  recipes: mixes.map(m => ({ mix: m, id: DC.ridOf(m), colour: DC.mixColour(m), names: Object.fromEntries(Object.keys(DC.DOS_UNITS).map(unit => {
+    const name = DC.nameOf(m, unit);
+    return [unit, { name, parsed: DC.ridOf(DC.parseName(name, unit) || {}) }];
+  })) })),
+  typed: ['m1 c2 y4', ' M0,5  JB.5 ', 'K1', 'M1', 'M0 C1', 'M100_C400', 'M1_C2', 'M1C2', 'M', 'M1.2.3', 'M1.', '5', 'XX1', '1_1', ''].map(text => {
+    const mix = DC.parseName(text, 'permille');
+    return { text, id: mix && DC.ridOf(mix) };
+  }),
   sums: Array.from({ length: 60 }, () => { const p = [pick(mixes), pick(mixes), pick(mixes)]; return { passes: p, id: DC.ridOf(DC.runMix(p.map(base => ({ kind: 'mix', base })))) }; }),
   amounts: Array.from({ length: 400 }, () => {
     const si = Math.floor(R() * settings.length), mix = pick(mixes), yarn = pick([1, 5, 20, 50, 100, 250, 1000, 3000]);

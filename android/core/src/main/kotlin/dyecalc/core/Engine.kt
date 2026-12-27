@@ -42,6 +42,9 @@ data class DyeSettings(
     val yarn: Double = 100.0,
 )
 
+/** How DOS is shown and typed, also in names. Stored values are always in %. Saved by its lower-case name, as in the web app. */
+enum class DosUnit(val sign: String, val perPercent: Int) { PERMILLE("‰", 10), PERCENT("%", 1) }
+
 enum class Warn { NONE, UNDER, OVER, NO_STOCK }
 
 data class AmountRow(val no: String, val dos: Double, val g: Double, val strength: Double?, val ml: Double, val warn: Warn)
@@ -102,8 +105,11 @@ fun runMix(passes: List<Mix>): Mix = passes.fold(emptyMap()) { a, p -> addMix(a,
 /** Identity is the mix, never the name (rule 11). */
 fun recipeId(mix: Mix): String = cleanMix(mix).toSortedMap().entries.joinToString(",") { "${it.key}:${plain(it.value)}" }
 
-/** DOS % as mg dye per 100 g yarn. */
-fun units(dos: Double): String = plain(r6(dos * 1000))
+/** The mix behind an identity. */
+fun mixOf(id: String): Mix = id.split(",").filter { it.isNotEmpty() }.associate { it.substringBefore(":") to it.substringAfter(":").toDouble() }
+
+/** DOS % as a number in the chosen unit (rule 10). */
+fun units(dos: Double, unit: DosUnit): String = plain(r6(dos * unit.perPercent))
 
 fun dyeGrams(yarnG: Double, dos: Double) = yarnG * dos / 100 // rule 1
 fun mlOf(g: Double, strength: Double) = g / strength * 100 // rule 2
@@ -125,18 +131,21 @@ class Engine(val dyes: List<Dye>) {
     private fun rank(no: String): Int = order.indexOf(no).let { if (it >= 0) it else 900 + (no.toIntOrNull() ?: 0) }
 
     // ---------- recipe names (rules 9-11) ----------
-    fun nameOf(mix: Mix): String =
-        cleanMix(mix).entries.sortedBy { rank(it.key) }.joinToString("_") { code(it.key) + units(it.value) }
+    fun nameOf(mix: Mix, unit: DosUnit): String =
+        cleanMix(mix).entries.sortedBy { rank(it.key) }.joinToString(" ") { code(it.key) + units(it.value, unit) }
 
-    /** Reads a generated name. Null if the text is not a name or a code is unknown. */
-    fun parseName(name: String): Mix? {
-        if (!NAME.matches(name)) return null
+    /**
+     * Reads a name such as "M1 C2 Y4". Null if a part is not a known letter code and a number.
+     * Names with underscores (M100_C200) used another unit, so they are refused rather than read as a far
+     * stronger or weaker dye.
+     */
+    fun parseName(name: String, unit: DosUnit): Mix? {
         val out = linkedMapOf<String, Double>()
-        for (part in name.split("_")) {
-            val letters = part.takeWhile { it in 'A'..'Z' }
+        for (part in name.trim().uppercase().replace(',', '.').split(SPACES)) {
+            val (letters, number) = NAME_PART.matchEntire(part)?.destructured ?: return null
             val no = byCode[letters] ?: if (letters == "K") JET_BLACK else return null
-            val v = part.drop(letters.length).toDoubleOrNull() ?: return null
-            if (v != 0.0) out[no] = r6(v / 1000)
+            val v = number.toDouble()
+            if (v != 0.0) out[no] = r6(v / unit.perPercent)
         }
         return out
     }
@@ -205,7 +214,8 @@ class Engine(val dyes: List<Dye>) {
     }
 
     companion object {
-        private val NAME = Regex("[A-Z]+[0-9.]+(_[A-Z]+[0-9.]+)*")
+        private val NAME_PART = Regex("([A-Z]+)([0-9]*\\.?[0-9]+)")
+        private val SPACES = Regex("\\s+")
 
         /** The main stock wins when it is within 25 % of the best strength. */
         private val NEAR_TIE = ln(1.25)

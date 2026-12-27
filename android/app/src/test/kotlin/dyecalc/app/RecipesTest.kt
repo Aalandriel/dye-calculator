@@ -33,7 +33,7 @@ class RecipesTest {
 
     @Test fun `a cube recipe shows the ml to pour and follows the yarn weight`() {
         picture("phone-cube")
-        app.onNodeWithContentDescription("M100_C400_Y100").performClick()
+        app.onNodeWithContentDescription("M1 C4 Y1").performClick()
         app.onNodeWithText("80 ml").assertIsDisplayed() // from 0.5 % stock: 400 ml of main stock is outside the comfortable range
         picture("phone-recipe")
         app.onNode(hasSetTextAction()).performTextReplacement("50")
@@ -45,11 +45,25 @@ class RecipesTest {
     }
 
     @Test fun `any mix can be typed as a name`() {
-        app.onNode(hasSetTextAction()).performTextInput("m120 jb50")
+        app.onNode(hasSetTextAction()).performTextInput("m1,2 jb0.5")
         app.onNodeWithText("not in your list", useUnmergedTree = true).assertIsDisplayed()
         picture("phone-search")
-        app.onNodeWithText("M120_JB50", useUnmergedTree = true).performClick()
+        app.onNodeWithText("M1.2 JB0.5", useUnmergedTree = true).performClick()
         app.onNodeWithText("Stock to mix, if you have none left").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun `the DOS unit can be switched and is remembered`() {
+        app.onNodeWithContentDescription("Settings").performClick()
+        picture("phone-settings")
+        app.onNodeWithText("DOS %").performClick()
+        app.onNodeWithText("0.1 % Magenta is M0.1", substring = true).assertIsDisplayed()
+        app.activityRule.scenario.recreate()
+        app.onNodeWithText("0.1 % Magenta is M0.1", substring = true).assertIsDisplayed()
+        app.onNodeWithContentDescription("Back to recipes").performClick()
+        picture("phone-cube-percent")
+        app.onNodeWithContentDescription("M0.1 C0.4 Y0.1").performClick()
+        app.onNodeWithText("80 ml").assertIsDisplayed() // the unit never changes the amounts
+        app.onNodeWithText("Magenta, 0.1 %", substring = true).assertIsDisplayed()
     }
 
     @Test fun `a colourway lists every colour`() {
@@ -62,7 +76,7 @@ class RecipesTest {
 
     @Test @Config(qualifiers = "w1280dp-h800dp-land-mdpi")
     fun `a tablet shows the list and the recipe together`() {
-        app.onNodeWithContentDescription("M100_C400_Y100").performClick()
+        app.onNodeWithContentDescription("M1 C4 Y1").performClick()
         app.onNodeWithText("Cube").assertIsDisplayed()
         app.onNodeWithText("80 ml").assertIsDisplayed()
         picture("tablet")
@@ -71,7 +85,7 @@ class RecipesTest {
     @Test @Config(qualifiers = "w360dp-h740dp-xhdpi", fontScale = 1.3f)
     fun `large text on a small phone`() {
         picture("small-cube")
-        app.onNodeWithContentDescription("M100_C400_Y100").performClick()
+        app.onNodeWithContentDescription("M1 C4 Y1").performClick()
         picture("small-recipe")
     }
 }

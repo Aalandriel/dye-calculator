@@ -58,18 +58,21 @@ import dyecalc.app.Colourway
 import dyecalc.app.Library
 import dyecalc.app.R
 import dyecalc.app.Recipe
+import dyecalc.core.DosUnit
 import dyecalc.core.Mix
+import dyecalc.core.mixOf
 import dyecalc.core.units
 
 /** From this width the list and the open recipe sit side by side (tablets). */
 private val TWO_PANES = 720.dp
 
-/** What is open: "recipe:M100_C400" or "colourway:1_1". Text, so Android can restore it. */
+/** What is open: "recipe:624:0.2,643:0.1", "colourway:1_1" or "settings". Text, so Android can restore it. */
 private const val RECIPE = "recipe:"
 private const val COLOURWAY = "colourway:"
+private const val SETTINGS = "settings"
 
 @Composable
-fun RecipesPlace(library: Library) {
+fun RecipesPlace(library: Library, onUnit: (DosUnit) -> Unit) {
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     var weight by rememberSaveable { mutableStateOf("100") }
     val list = rememberLazyListState()
@@ -77,12 +80,13 @@ fun RecipesPlace(library: Library) {
     @Composable
     fun Detail(onBack: (() -> Unit)?) {
         val key = open ?: return
-        if (key.startsWith(COLOURWAY)) {
+        if (key == SETTINGS) {
+            SettingsPage(library, onUnit, onBack)
+        } else if (key.startsWith(COLOURWAY)) {
             library.colourways.find { it.name == key.removePrefix(COLOURWAY) }
                 ?.let { ColourwayDetail(library, it, weight, { weight = it }, onBack) }
         } else {
-            library.engine.parseName(key.removePrefix(RECIPE))
-                ?.let { RecipeDetail(library, library.recipe(it), weight, { weight = it }, onBack) }
+            RecipeDetail(library, library.recipe(mixOf(key.removePrefix(RECIPE))), weight, { weight = it }, onBack)
         }
     }
 
@@ -131,7 +135,10 @@ private fun RecipeList(
             .background(MaterialTheme.colorScheme.surface)
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
     ) {
-        Text("Recipes", Modifier.padding(start = 16.dp, top = 12.dp), style = MaterialTheme.typography.headlineSmall)
+        Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Recipes", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+            IconButton({ onOpen(SETTINGS) }) { Icon(painterResource(R.drawable.ic_settings), "Settings") }
+        }
         SearchField(query) { query = it }
         if (query.isBlank()) {
             PrimaryTabRow(tab, containerColor = Color.Transparent) {
@@ -164,10 +171,10 @@ private fun LazyListScope.searchResults(
     open: String?,
     onOpen: (String) -> Unit,
 ) {
-    val text = query.trim().uppercase().replace(' ', '_')
-    val typed = library.engine.parseName(text)?.takeIf { it.isNotEmpty() }?.let(library::recipe)
+    val text = query.trim().uppercase().replace(',', '.').replace(Regex("\\s+"), " ")
+    val typed = library.engine.parseName(text, library.unit)?.takeIf { it.isNotEmpty() }?.let(library::recipe)
     val recipes = library.recipes.filter { text in it.name && it.id != typed?.id }
-    val colourways = library.colourways.filter { text in it.name.uppercase() }
+    val colourways = library.colourways.filter { text.replace(' ', '_') in it.name.uppercase() }
     if (typed != null) {
         item { GroupTitle("Exactly this") }
         item { RecipeRow(library, typed, open, onOpen, if (library.isBuiltIn(typed)) null else "not in your list") }
@@ -183,7 +190,7 @@ private fun LazyListScope.searchResults(
     if (typed == null && recipes.isEmpty() && colourways.isEmpty()) {
         item {
             Text(
-                "Nothing found. Type a full recipe name, such as M120_C300 or JB50, to get amounts for any mix.",
+                "Nothing found. Type a full recipe name, such as ${library.name(mapOf("643" to 0.12, "624" to 0.3))} or ${library.name(mapOf("639" to 0.05))}, to get amounts for any mix.",
                 Modifier.padding(16.dp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -212,19 +219,19 @@ private fun Cube(library: Library, yellow: Double, onYellow: (Double) -> Unit, o
         Text("Sun Yellow", Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.titleMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Library.Y_STEPS.forEach { y ->
-                FilterChip(y == yellow, { onYellow(y) }, label = { Text(if (y == 0.0) "none" else "Y" + units(y)) })
+                FilterChip(y == yellow, { onYellow(y) }, label = { Text(if (y == 0.0) "none" else "Y" + units(y, library.unit)) })
             }
         }
         Row(Modifier.padding(top = 4.dp)) {
             AxisLabel("", Modifier.width(48.dp))
-            Library.MC_STEPS.forEach { AxisLabel("C" + units(it), Modifier.weight(1f)) }
+            Library.MC_STEPS.forEach { AxisLabel("C" + units(it, library.unit), Modifier.weight(1f)) }
         }
         Library.MC_STEPS.forEach { m ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                AxisLabel("M" + units(m), Modifier.width(48.dp))
+                AxisLabel("M" + units(m, library.unit), Modifier.width(48.dp))
                 Library.MC_STEPS.forEach { c ->
                     Box(Modifier.weight(1f), Alignment.Center) {
-                        library.cubeAt(m, c, yellow)?.let { CubeCell(library, it, open == RECIPE + it.name, onOpen) }
+                        library.cubeAt(m, c, yellow)?.let { CubeCell(library, it, open == RECIPE + it.id, onOpen) }
                     }
                 }
             }
@@ -243,7 +250,7 @@ private fun CubeCell(library: Library, recipe: Recipe, selected: Boolean, onOpen
     Modifier
         .fillMaxWidth()
         .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent, MaterialTheme.shapes.small)
-        .clickable { onOpen(RECIPE + recipe.name) }
+        .clickable { onOpen(RECIPE + recipe.id) }
         .semantics { contentDescription = recipe.name }
         .padding(vertical = 3.dp),
     Alignment.Center,
@@ -265,7 +272,7 @@ private fun GroupTitle(text: String) =
 
 @Composable
 private fun RecipeRow(library: Library, recipe: Recipe, open: String?, onOpen: (String) -> Unit, note: String? = null) =
-    ListRow(listOf(library.swatch(recipe.mix)), recipe.name, note, open == RECIPE + recipe.name) { onOpen(RECIPE + recipe.name) }
+    ListRow(listOf(library.swatch(recipe.mix)), recipe.name, note, open == RECIPE + recipe.id) { onOpen(RECIPE + recipe.id) }
 
 @Composable
 private fun ColourwayRow(library: Library, c: Colourway, open: String?, onOpen: (String) -> Unit) =

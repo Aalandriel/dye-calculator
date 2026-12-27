@@ -16,7 +16,7 @@ It replaces a spreadsheet with a calculator that does the fiddly maths: grams of
 
 ## Positioning
 
-It’s built around her own method. She has a physical 6×6×6 “cube” of dyed swatches from three primaries (643 Magenta, 624 Turquoise, 601 Sun Yellow) that she uses as starting points. Each recipe is named by its dyes and DOS in mg per 100 g of yarn, which is also ml of 0.1 % stock per 100 g (M100_C400_Y200 = 0.1 / 0.4 / 0.2 %). A recipe *is* its dye mix: change the DOS and it becomes a new recipe.
+It’s built around her own method. She has a physical 6×6×6 “cube” of dyed swatches from three primaries (643 Magenta, 624 Turquoise, 601 Sun Yellow) that she uses as starting points. Each recipe is named by its dyes and DOS in ‰, as on the swatch labels (M1 C2 Y4 = 0.1 / 0.2 / 0.4 %). A recipe *is* its dye mix: change the DOS and it becomes a new recipe.
 
 ## Operating Context
 

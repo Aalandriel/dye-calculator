@@ -10,7 +10,7 @@ Six jobs, in roughly the order they happen. Each names where it happens, because
 
 | Job | Where | What she needs |
 | --- | --- | --- |
-| Plan a dye run | Workbench, tablet or desktop | For a yarn weight: grams of dye, ml to use and which stock to mix, per dye. Works for one dye (quick DOS), a recipe, a colourway or a gradient. The recipe can be tweaked before dyeing (e.g. T50 or JB50 for depth). |
+| Plan a dye run | Workbench, tablet or desktop | For a yarn weight: grams of dye, ml to use and which stock to mix, per dye. Works for one dye (quick DOS), a recipe, a colourway or a gradient. The recipe can be tweaked before dyeing (e.g. C0.5 or JB0.5 for depth). |
 | Prepare the colours | Workbench, next to the pot | Measure each dye’s stock into the final colour, ready to pour. Mix fresh stock only when needed: grams of powder into ml of water, never below the smallest weighable amount. A checklist of what’s been mixed, which matters when preparing 7 colours at once. |
 | Log a run | At the pot, then after rinsing | Record each pass in a few taps. Add passes later as the yarn develops, and finish a pass later (rinse result). |
 | Look up how a colour was made | Anywhere | From a recipe, colourway or yarn: its runs, process and outcome. |
@@ -27,7 +27,7 @@ These hold whatever the screens look like.
 
 1. DOS (depth of shade) is grams of dye per 100 g of dry yarn. Dye g = yarn g × DOS % ÷ 100.
 2. Stock strength is grams of dye per 100 ml of water, so ml to use = dye g ÷ strength × 100.
-3. Settings (her values): main stock 0.1 %; other strengths 1, 0.5, 0.05 and 0.01 %; smallest weighable amount 0.1 g; comfortable volume 10–100 ml; never under 1 ml; never over 500 ml; default yarn weight 100 g.
+3. Settings (her values): main stock 0.1 %; other strengths 1, 0.5, 0.05 and 0.01 %; smallest weighable amount 0.1 g; comfortable volume 10–100 ml; never under 1 ml; never over 500 ml; default yarn weight 100 g; DOS shown in ‰.
 4. Each dye amount uses the strength whose volume lands closest to the comfortable range. Ties and near-ties go to the main stock.
 5. A strength is skipped if mixing the smallest weighable amount would need more water than “never over”.
 6. Every strength is mixed straight from powder, never by diluting a stronger stock.
@@ -37,13 +37,13 @@ These hold whatever the screens look like.
 **Recipes and runs**
 
 9. A recipe is its mix: a set of in-stock dyes, each with a DOS %. Changing any DOS makes a different recipe.
-10. The name is always generated, never typed: each dye’s letter code plus its DOS in thousandths of a percent, in the order M, C, Y, the other dyes, then JB, joined by underscores. One unit is 1 mg of dye per 100 g of yarn, which is 1 ml of the main 0.1 % stock (1 g in 1000 ml) per 100 g of yarn. M100_C400_Y200 is 0.1 % Magenta, 0.4 % Turquoise and 0.2 % Sun Yellow.
+10. The name is always generated, never typed: each dye’s letter code plus its DOS in ‰ (per mille), in the order M, C, Y, the other dyes, then JB, with a space between. This is how her physical swatches are labelled. 1 ‰ is 0.1 %, or 1 g of dye per kg of yarn, which is 100 ml of the main 0.1 % stock per 100 g of yarn. M1 C2 Y4 is 0.1 % Magenta, 0.2 % Turquoise and 0.4 % Sun Yellow. A setting switches between DOS ‰ and DOS %, for names and for every DOS shown or typed: in % the same recipe is M0.1 C0.2 Y0.4. DOS is always stored in %, and stock strengths are always given in %. A typed name is read in the chosen unit. Names with underscores (M100_C200) are from an earlier format in another unit, and are refused.
 11. A recipe’s identity is its mix, not its name, so changing the naming format never loses runs.
 12. A dye run is the finished dyed yarn, together with every pass in the dye pot that went into it.
 13. A pass dyes the yarn with one mix (a solid), with a colourway, or with dry dye powder (speckling). Most runs have one pass. Some have several: the cube was made by dyeing all the magenta shades, cutting the strands apart, dyeing the turquoise shades, then the yellow shades.
 14. A run’s colour is the sum of its passes, per dye (assuming each pass exhausted). That sum is a recipe that recreates the colour in one pass: the cube’s 200+ colours each took three passes, but each is remade by mixing three dyes at once. A pass that didn’t exhaust still counts its full recipe, and flags that recipe as not exhausting, with the yarn it was on (superwash or not) and the dyes left, so planning a later run with it shows the warning (it may need more water, urea, or a different yarn).
-15. Planning a pass often starts from a recipe and tweaks it from experience, e.g. adding T50 or JB50 for depth. The pass keeps the base recipe and the tweak.
-16. When yarn is split after a pass, each part becomes its own run and shares the passes before the split. Runs that share passes form a lineage. Example: 7 hanks dyed M25_C25_Y200, split 7 ways, each hank given a few more passes, ending in 6 new colours that make a colourway. Iterations that were tried and rejected stay in the lineage, marked rejected: they didn’t suit this colourway but may be useful later.
+15. Planning a pass often starts from a recipe and tweaks it from experience, e.g. adding C0.5 or JB0.5 for depth. The pass keeps the base recipe and the tweak.
+16. When yarn is split after a pass, each part becomes its own run and shares the passes before the split. Runs that share passes form a lineage. Example: 7 hanks dyed M0.25 C0.25 Y2, split 7 ways, each hank given a few more passes, ending in 6 new colours that make a colourway. Iterations that were tried and rejected stay in the lineage, marked rejected: they didn’t suit this colourway but may be useful later.
 17. The end colours of a lineage can be saved together as a colourway. A colourway dyed as planned is not dyed again afterwards, because dyeing over everything makes the result impossible to reproduce.
 18. A colourway is up to six recipes on one skein. Each colour’s share of the yarn is its repeats ÷ the total repeats, unless a split plan sets the lengths (rules 23–26).
 19. A gradient is a list of DOS steps for one dye, each step dyed on the same weight of yarn; the total adds up every step.
@@ -98,7 +98,7 @@ Shipped inside the app and updated only when a source changes.
 | --- | --- | --- |
 | Jacquard acid dyes: number, name, in stock, pure or mix, Colour Index, wash and light fastness | Jacquard dyes.xlsx, Colors sheet | 48 dyes, 19 in stock |
 | Letter codes for in-stock dyes | Y 601, BY 602, BO 604, DO 606, P 608, BG 610, V 614, HF 620, SB 621, SP 622, BB 623, C 624, RB 625, NB 626, T 631, SG 638, JB 639, FY 640, M 643 | 19 |
-| Cube recipes from Magenta, Turquoise and Sun Yellow, plus pastels and JB500 | Jacquard dyes.xlsx, dye recipes and DOS (2) sheets | 6×6×6 grid |
+| Cube recipes from Magenta, Turquoise and Sun Yellow, plus pastels and JB5 | Jacquard dyes.xlsx, dye recipes and DOS (2) sheets | 6×6×6 grid |
 | Colourways 1_1 to 7_6 | Jacquard dyes.xlsx, Color ways sheet | 42 |
 | CWC yarns: code, name, m per 100 g, skein g, composition, weight | CWC yarns 2026.xlsx plus the July 2026 price list | about 370 |
 

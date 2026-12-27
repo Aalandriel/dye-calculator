@@ -5,12 +5,12 @@ Update this file in the pull request that finishes or adds something.
 ## State on 27 December 2026
 
 - **Web app**: built for all six jobs in the spec, without swatch photos. The sync setting exists but has not been tried against a real CouchDB.
-- **Android app**: recipes, cube, colourways, search, amounts and stock to mix. It saves nothing yet. Tested in a simulator, not yet on a real phone.
+- **Android app**: recipes, cube, colourways, search, amounts and stock to mix. It saves nothing yet except the DOS unit (‰ or %), the only setting it has. Tested in a simulator, not yet on a real phone.
 
 ## Android, in order
 
 1. **Try it on her phone** over USB and fix what that shows.
-2. **Saving and import**: keep the documents in [DECISIONS.md](DECISIONS.md) on the device, unchanged, so they can sync later. Import and export the web app's JSON file. Settings editable.
+2. **Saving and import**: keep the documents in [DECISIONS.md](DECISIONS.md) on the device, unchanged, so they can sync later. Import and export the web app's JSON file. The other settings editable, and the DOS unit moved into the settings document.
 3. **Runs, Prepare and logging a pass**: the jobs done at the pot, so the reason for having the app.
 4. **Yarn** stock, and splitting a skein.
 5. **Sync**: CouchDB on the Windows PC. Settle first how CouchDB is installed and reached on the home network, and which way the Android app replicates. Check that any library considered still speaks CouchDB's own protocol. The web app is served over HTTPS and the PC's CouchDB is plain HTTP, so check what browsers currently allow. Keep both versions of a record that was changed on two devices, and never lose one silently.

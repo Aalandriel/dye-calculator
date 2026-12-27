@@ -49,6 +49,7 @@ import dyecalc.app.percent
 import dyecalc.app.short
 import dyecalc.app.typedNumber
 import dyecalc.core.AmountRow
+import dyecalc.core.DosUnit
 import dyecalc.core.DyeSettings
 import dyecalc.core.Warn
 import dyecalc.core.colourwayShares
@@ -84,7 +85,7 @@ fun ColourwayDetail(library: Library, colourway: Colourway, weight: String, onWe
                 ) {
                     Bobbin(listOf(swatches[i]), width = 32.dp)
                     Column {
-                        Text(library.engine.nameOf(share.slot.dyes), style = MaterialTheme.typography.titleMedium)
+                        Text(library.name(share.slot.dyes), style = MaterialTheme.typography.titleMedium)
                         Quiet("Colour ${i + 1}, on ${grams(share.g)} of yarn")
                     }
                 }
@@ -94,6 +95,19 @@ fun ColourwayDetail(library: Library, colourway: Colourway, weight: String, onWe
         }
     }
 }
+
+/** Opened from the recipe list. More settings follow when the app can save records. */
+@Composable
+fun SettingsPage(library: Library, onUnit: (DosUnit) -> Unit, onBack: (() -> Unit)?) =
+    DetailPage(emptyList(), "Settings", "", onBack) {
+        Text("Depth of shade (DOS)", style = MaterialTheme.typography.titleMedium)
+        Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            DosUnit.entries.forEach { u ->
+                FilterChip(u == library.unit, { onUnit(u) }, label = { Text("DOS ${u.sign}") }, modifier = Modifier.heightIn(min = 48.dp))
+            }
+        }
+        Quiet("Used wherever a DOS is shown or typed, and in recipe names. ${library.dos(0.1)} Magenta is ${library.name(mapOf("643" to 0.1))}. Stock strengths stay in %.")
+    }
 
 @Composable
 private fun DetailPage(
@@ -117,9 +131,9 @@ private fun DetailPage(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Bobbin(swatch, width = 64.dp)
+            if (swatch.isNotEmpty()) Bobbin(swatch, width = 64.dp)
             Column {
-                Text(title.breakable(), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
+                Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
                 if (subtitle.isNotEmpty()) Quiet(subtitle)
             }
         }
@@ -160,7 +174,7 @@ private fun Amounts(library: Library, rows: List<AmountRow>) = rows.forEach { ro
         Box(Modifier.size(16.dp).background(hexColour(dye?.hex ?: "#999999"), CircleShape).border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape))
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(library.engine.code(row.no), style = MaterialTheme.typography.titleLarge)
-            Quiet("${dye?.name ?: "Dye ${row.no}"}, ${percent(row.dos)}")
+            Quiet("${dye?.name ?: "Dye ${row.no}"}, ${library.dos(row.dos)}")
             Quiet("${grams(row.g)} dye")
         }
         Column(horizontalAlignment = Alignment.End) {
@@ -206,6 +220,3 @@ private fun Warning(text: String) = Text(
     style = MaterialTheme.typography.labelLarge,
     color = MaterialTheme.colorScheme.error,
 )
-
-/** Lets a long recipe name wrap after an underscore. */
-private fun String.breakable() = replace("_", "_\u200B")

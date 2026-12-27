@@ -7,7 +7,7 @@ What the owner has decided, and how the code settled points the spec leaves open
 - No Excel version; the apps replace the workbook.
 - The app must not depend on a Claude account or any subscription, for her or for people she shares it with. The web app is static files on GitHub Pages.
 - This repository is public, under GPL 3.0. Dyes, recipes, colourways and the yarn list may be in it. Prices, her skein counts and anything about people may not.
-- Recipe names use thousandths of a percent (mg of dye per 100 g of yarn) and are generated, never typed as free text.
+- Recipe names give the DOS in ‰, as on her physical swatches: M1 C2 Y4. They are generated, never typed as free text. A setting switches names and DOS between ‰ and % (27 December 2026; before that, names used thousandths of a percent).
 - Phone and tablet get a native Android app, not the web page in a wrapper (27 December 2026).
 - Data moves between devices through CouchDB on her Windows PC, over her own Wi-Fi. Every device works offline and catches up later. A rented server could replace the PC without changing the apps.
 - The Android app is installed directly from this repository's Releases page, not through Google Play.
@@ -36,6 +36,6 @@ One JSON document per record, the same in both apps. `js/store.js` and `js/app.j
 | `run:<id>` | `plan` (`kind`: mix, colourway, gradient or powder), `passes` (ids), `splitFrom`, `splitInto`, `weight`, `source`, `owner`, `yarn`, `yarnText`, `skeins`, `prepare`, `poured`, `finished`, `rejected`, `notes` |
 | `pass:<id>` | `kind`, `base`, `tweak` or `colourway`, `date`, `acid`, `temp`, `tempC`, `app`, `exhaust`, `left`, `water`, `rinse`, `notes` |
 | `stock:<yarn code>` | `skeins`, `retain` |
-| `settings` | the values in rule 3 |
+| `settings` | the values in rule 3; `dosUnit` is `permille` (the default) or `percent` |
 
 The export file is `{app: "dye-calculator-2", format: 1, docs: [...]}`.

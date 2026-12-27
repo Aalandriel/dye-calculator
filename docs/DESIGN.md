@@ -18,17 +18,18 @@ On a wide screen, Runs and Recipes show the list beside the open item.
 - One run card that flips between plan, pour and log, or separate Plan, Prepare and Log places. Too linear: several runs are in progress at once.
 - A studio board with physical stages and planned dye days. "I'm not making a studio planner."
 - Prepare tucked under the run list.
-- A dashboard of statistics, cream paper, imitation wood or leather, or dialogs as the main way of working.
+- A dashboard of statistics, or dialogs as the main way of working.
 
 ## Look
 
 - Light only. White and cool grey with one accent, the purple of the marker on her swatch bobbins. The colours are the variables at the top of `css/app.css`, and `Theme.kt` on Android.
 - The system font, with digits of equal width. The amount to pour is the largest thing on the screen, readable at arm's length.
 - A swatch is a white card bobbin with a colour window. The window must be able to hold a photo later. Never present screen colours as accurate.
+- The owner wants real-object (skeuomorphic) touches, in the spirit of a dye journal: paper, a cloth spine, and swatches that look like yarn wound on a card, not fabric. They must never make the amounts harder to read. The exact look is being worked out in the design canvas (December 2026).
 - Runs hint at library catalogue cards, lightly.
 - Touch targets at least 48 px, 56 px where she ticks off what she has poured: hands may be wet or gloved. Chips and steppers before typing.
 - Motion only shows a change of state, 150 to 200 ms.
 
 ## Words
 
-Use hers: DOS, stock, exhaust, recipe, colourway, dye run, pass, split, lineage. English, with a decimal point (0.5 %). No per mille sign. Warnings say what is wrong in plain words.
+Use hers: DOS, stock, exhaust, recipe, colourway, dye run, pass, split, lineage. English, with a decimal point (0.5 %). DOS is in ‰ unless she switches it to % in Settings; stock strengths are always in %. Warnings say what is wrong in plain words.

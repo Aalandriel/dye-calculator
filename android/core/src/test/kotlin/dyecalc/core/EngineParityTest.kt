@@ -10,6 +10,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.doubleOrNull
@@ -45,10 +46,21 @@ class EngineParityTest {
 
     @Test fun `recipe names, identities and colours`() = cases("recipes").forEach {
         val m = mix(it["mix"])
-        assertEquals(it.str("name"), engine.nameOf(m))
         assertEquals(it.str("id"), recipeId(m))
-        assertEquals(it.str("parsed"), recipeId(engine.parseName(engine.nameOf(m)).orEmpty()))
-        assertEquals(it.str("colour"), engine.mixColour(m), it.str("name"))
+        assertEquals(it.str("id"), recipeId(mixOf(it.str("id"))))
+        assertEquals(it.str("colour"), engine.mixColour(m), it.str("id"))
+        val names = it["names"]!!.jsonObject
+        assertEquals(DosUnit.entries.map { u -> u.name.lowercase() }, names.keys.toList())
+        for (unit in DosUnit.entries) {
+            val want = names[unit.name.lowercase()]!!.jsonObject
+            assertEquals(want.str("name"), engine.nameOf(m, unit))
+            assertEquals(want.str("parsed"), recipeId(engine.parseName(want.str("name"), unit).orEmpty()))
+        }
+    }
+
+    @Test fun `typed names are read or refused alike`() = cases("typed").forEach {
+        val got = engine.parseName(it.str("text"), DosUnit.PERMILLE)
+        assertEquals(it["id"]!!.jsonPrimitive.contentOrNull, got?.let(::recipeId), it.str("text"))
     }
 
     @Test fun `a run is the sum of its passes`() = cases("sums").forEach {

@@ -1,11 +1,13 @@
 package dyecalc.app
 
 import android.content.Context
+import dyecalc.core.DosUnit
 import dyecalc.core.Dye
 import dyecalc.core.Engine
 import dyecalc.core.Mix
 import dyecalc.core.Slot
 import dyecalc.core.recipeId
+import dyecalc.core.units
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.jsonArray
@@ -16,15 +18,19 @@ data class Recipe(val id: String, val name: String, val mix: Mix)
 
 data class Colourway(val name: String, val slots: List<Slot>)
 
-/** The built-in dyes, recipes and colourways from data/ref.json. */
-class Library(val engine: Engine, val recipes: List<Recipe>, val colourways: List<Colourway>) {
+/** The built-in dyes, recipes and colourways from data/ref.json, named in the chosen DOS unit. */
+class Library(val engine: Engine, private val mixes: List<Mix>, val colourways: List<Colourway>, val unit: DosUnit = DosUnit.PERMILLE) {
+    val recipes = mixes.map { Recipe(recipeId(it), name(it), it) }
     private val byId = recipes.associateBy { it.id }
 
     /** The cube is every mix of these three dyes at these DOS steps. */
     val cube = recipes.filter { it.mix.keys.all(CUBE_DYES::contains) && it.inCube() }
     val others = recipes - cube.toSet()
 
-    fun recipe(mix: Mix): Recipe = recipeId(mix).let { byId[it] ?: Recipe(it, engine.nameOf(mix), mix) }
+    fun recipe(mix: Mix): Recipe = recipeId(mix).let { byId[it] ?: Recipe(it, name(mix), mix) }
+    fun name(mix: Mix) = engine.nameOf(mix, unit)
+    fun dos(v: Double) = "${units(v, unit)} ${unit.sign}"
+    fun withUnit(unit: DosUnit) = Library(engine, mixes, colourways, unit)
     fun isBuiltIn(recipe: Recipe) = recipe.id in byId
 
     /** The cube recipe at this position, or null where there is no dye at all. */
@@ -49,7 +55,7 @@ class Library(val engine: Engine, val recipes: List<Recipe>, val colourways: Lis
             val colourways = root.getValue("colourways").jsonArray.map { it.jsonObject }.map {
                 Colourway(it.getValue("name").jsonPrimitive.content, json.decodeFromJsonElement<List<Slot>>(it.getValue("slots")))
             }
-            return Library(engine, mixes.map { Recipe(recipeId(it), engine.nameOf(it), it) }, colourways)
+            return Library(engine, mixes, colourways)
         }
     }
 }
