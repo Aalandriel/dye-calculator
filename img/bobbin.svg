@@ -1,0 +1,19 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'>
+<defs>
+<linearGradient id='g' x2='.25' y2='1'>
+<stop stop-color='#ffffff'/>
+<stop offset='1' stop-color='#f1ede3'/>
+</linearGradient>
+<clipPath id='c'>
+<path d='M10 2H90A8 8 0 0 1 90 18H88Q80 18 80 26V77Q80 83 86 83H90A7.500 7.500 0 0 1 90 98H80.500L73.500 88.500L71 90L76 98H24L29 90L26.500 88.500L19.500 98H10A7.500 7.500 0 0 1 10 83H14Q20 83 20 77V26Q20 18 12 18H10A8 8 0 0 1 10 2ZM50 5.500A4.700 4.700 0 0 0 50 14.900A4.700 4.700 0 0 0 50 5.500Z' clip-rule='evenodd'/>
+</clipPath>
+<filter id='b' x='-.3' y='-.3' width='1.6' height='1.6'>
+<feGaussianBlur stdDeviation='2.2'/>
+</filter>
+</defs>
+<path d='M10 2H90A8 8 0 0 1 90 18H88Q80 18 80 26V77Q80 83 86 83H90A7.500 7.500 0 0 1 90 98H80.500L73.500 88.500L71 90L76 98H24L29 90L26.500 88.500L19.500 98H10A7.500 7.500 0 0 1 10 83H14Q20 83 20 77V26Q20 18 12 18H10A8 8 0 0 1 10 2ZM50 5.500A4.700 4.700 0 0 0 50 14.900A4.700 4.700 0 0 0 50 5.500Z' fill='url(#g)' fill-rule='evenodd'/>
+<g clip-path='url(#c)'>
+<rect x='14' y='27' width='72' height='56' fill='#4a3517' fill-opacity='.5' filter='url(#b)'/>
+<path d='M10 2H90A8 8 0 0 1 90 18H88Q80 18 80 26V77Q80 83 86 83H90A7.500 7.500 0 0 1 90 98H80.500L73.500 88.500L71 90L76 98H24L29 90L26.500 88.500L19.500 98H10A7.500 7.500 0 0 1 10 83H14Q20 83 20 77V26Q20 18 12 18H10A8 8 0 0 1 10 2ZM50 5.500A4.700 4.700 0 0 0 50 14.900A4.700 4.700 0 0 0 50 5.500Z' fill='none' stroke='#a79c86' stroke-opacity='.6' stroke-width='.9'/>
+</g>
+</svg>
