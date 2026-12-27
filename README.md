@@ -29,6 +29,10 @@ Repository Settings > Pages > Build and deployment: Deploy from a branch, branch
 - `data/ref.json`: reference data: a starter set of acid dyes, cube recipes, built-in colourways and the CWC yarn list (no prices).
 - `vendor/`: PouchDB 9.0.0 (Apache 2.0), shipped here so the app never loads code from another site.
 
+## Android app
+
+`android/` holds a native Android app for phone and tablet, still in its first stage. See [android/README.md](android/README.md).
+
 ## Licence
 
 GNU GPL 3.0, see `LICENSE`. PouchDB in `vendor/` is Apache 2.0, which is compatible with GPL 3.0.
