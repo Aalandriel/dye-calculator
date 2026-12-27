@@ -1,0 +1,6 @@
+# The owner's own files: prices, skein counts, exported data. This repository is public.
+/private/
+*.xlsx
+*.pdf
+/dye-calculator-*.json
+starting-stock.json
