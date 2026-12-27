@@ -10,8 +10,8 @@ Update this file in the pull request that finishes or adds something.
 ## Web app, now
 
 1. **Per mille names**: the branch `web-promille-names`, which this work builds on.
-2. **Her changes after trying it** on the phone and tablet, and the dye journal look (see [DESIGN.md](DESIGN.md)).
-3. **Searchable recipe and yarn fields**: built on the branch `recipe-picker`, not merged. It changes the same parts of `js/app.js` as the per mille names and still expects names with underscores, so it needs adapting first.
+2. **Dye journal look and the new Recipes tab**: the branch `journal-look-web`, see [DESIGN.md](DESIGN.md). Then her changes after trying it on the phone and tablet, and her own version of the bobbin drawing.
+3. **Searchable yarn field**: built on the branch `recipe-picker`, not merged. Its recipe field is replaced by the picker in `journal-look-web`. The yarn field needs adapting to the new look first.
 4. **Sync** between her devices, see Android step 5 for the open questions. Until then each browser keeps its own records, and moving them means export and import.
 
 ## Android, when it resumes
