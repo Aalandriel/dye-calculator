@@ -10,6 +10,7 @@
   const fmt = (n, d = 1) => isFinite(n) ? String(+(+n).toFixed(d)) : '–';
   const fmtG = g => g >= 10 ? fmt(g, 1) : g >= 1 ? fmt(g, 2) : fmt(g, 3);
   const fmtMl = ml => ml >= 100 ? fmt(ml, 0) : ml >= 10 ? fmt(ml, 1) : fmt(ml, 2);
+  const pct = v => fmt(v, 4) + ' %';
   const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   const niceDate = s => { if (!s) return ''; const d = new Date(s.length <= 10 ? s + 'T12:00' : s); return isNaN(d) ? s : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }); };
   const tick = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
@@ -37,14 +38,6 @@
   }
   await loadAll();
   const S = () => ({ ...DC.DEFAULTS, ...(D.settings.get('settings') || {}) });
-  // DOS in the unit chosen in Settings. Everything stored stays in %.
-  const dosUnit = () => DC.DOS_UNITS[S().dosUnit] ? S().dosUnit : DC.DEFAULTS.dosUnit;
-  const dosSign = () => DC.DOS_UNITS[dosUnit()].sign;
-  const dosNum = dos => DC.units(dos, dosUnit());
-  const dosText = dos => dosNum(dos) + ' ' + dosSign();
-  const readDos = text => DC.fromUnits(num(text), dosUnit());
-  const nameOf = dyes => DC.nameOf(dyes, dosUnit());
-  const exampleName = () => nameOf({ '643': 0.1, '624': 0.2, '601': 0.4 });
   async function save(doc) { const d = await Store.put(doc); D[d.type]?.set(d._id, d); return d; }
   async function drop(id) { await Store.remove(id); for (const k in D) D[k].delete(id); }
   let pending = false;
@@ -62,8 +55,8 @@
     for (const r of D.recipe.values()) { const rid = DC.ridOf(r.dyes); if (rid && !m.has(rid)) m.set(rid, { rid, dyes: DC.clean(r.dyes), own: r }); else if (m.has(rid)) m.get(rid).own = r; }
     return m;
   }
-  const recipeByName = (name, unit = dosUnit()) => {
-    const d = DC.parseName(name, unit);
+  const recipeByName = name => {
+    const d = DC.parseName(String(name || '').trim().replace(/\s+/g, ''));
     return d && Object.keys(d).length ? d : null;
   };
   function allColourways() {
@@ -94,13 +87,13 @@
     if (!p) return '';
     if (p.kind === 'colourway') return p.cw?.name ? 'Colourway ' + p.cw.name : 'Colourway';
     if (p.kind === 'gradient') return 'Gradient ' + code(p.gradient?.no) + ', ' + (p.gradient?.steps || []).length + ' steps';
-    const base = nameOf(p.base || {}), tw = nameOf(p.tweak || {});
+    const base = DC.nameOf(p.base || {}), tw = DC.nameOf(p.tweak || {});
     const n = base && tw ? base + ' + ' + tw : base || tw || 'No dyes yet';
     return p.kind === 'powder' ? n + ', dry powder' : n;
   }
   function passTitle(p) {
     if (p.kind === 'colourway') return 'Colourway ' + (p.colourway?.name || '');
-    const base = nameOf(p.base || {}), tw = nameOf(p.tweak || {});
+    const base = DC.nameOf(p.base || {}), tw = DC.nameOf(p.tweak || {});
     const n = base && tw ? base + ' + ' + tw : base || tw || '(no dyes)';
     return p.kind === 'powder' ? n + ', dry powder' : n;
   }
@@ -110,7 +103,7 @@
     if (ps.length) {
       const last = ps[ps.length - 1];
       if (ps.every(p => p.kind === 'colourway')) t = 'Colourway ' + (last.colourway?.name || '');
-      else t = nameOf(resultMix(run)) || passTitle(last);
+      else t = DC.nameOf(resultMix(run)) || passTitle(last);
     } else t = planTitle(run.plan);
     if (run.splitFrom) t += ' · part ' + (run.splitFrom.part + 1);
     return t;
@@ -141,11 +134,11 @@
     const s = S(); if (!plan) return [];
     if (plan.kind === 'colourway') {
       const slots = plan.cw?.slots || [];
-      return DC.colourwayShares(slots, weight, plan.split).map((x, i) => ({ title: 'Colour ' + (i + 1), name: nameOf(x.dyes), g: x.g, from: x.from, swatch: swatchOf(x.dyes), rows: DC.colourRows(x.dyes, x.g, s) }));
+      return DC.colourwayShares(slots, weight, plan.split).map((x, i) => ({ title: 'Colour ' + (i + 1), name: DC.nameOf(x.dyes), g: x.g, from: x.from, swatch: swatchOf(x.dyes), rows: DC.colourRows(x.dyes, x.g, s) }));
     }
     if (plan.kind === 'gradient') {
       const gd = plan.gradient || {}; const no = gd.no;
-      return (gd.steps || []).filter(v => v > 0).map((dos, i) => ({ title: 'Step ' + (i + 1), name: nameOf({ [no]: dos }), g: gd.g || 0, swatch: swatchOf({ [no]: dos }), rows: DC.colourRows({ [no]: dos }, gd.g || 0, s) }));
+      return (gd.steps || []).filter(v => v > 0).map((dos, i) => ({ title: 'Step ' + (i + 1), name: code(no) + DC.units(dos), g: gd.g || 0, swatch: swatchOf({ [no]: dos }), rows: DC.colourRows({ [no]: dos }, gd.g || 0, s) }));
     }
     const mix = DC.add(plan.base || {}, plan.tweak || {});
     return [{ title: null, g: weight, powder: plan.kind === 'powder', rows: DC.colourRows(mix, weight, s) }];
@@ -154,7 +147,7 @@
   function amountsTable(rows, powder) {
     if (!rows.length) return '<p class="empty">Add a dye to see amounts.</p>';
     return `<table class="amounts"><tbody>${rows.map(r => `<tr>
-      <td><span class="dye">${dot(r.no)}${esc(code(r.no))} <small>${esc(dye(r.no).name)} · ${dosText(r.dos)}</small></span></td>
+      <td><span class="dye">${dot(r.no)}${esc(code(r.no))} <small>${esc(dye(r.no).name)} · ${pct(r.dos)}</small></span></td>
       ${powder ? `<td class="ml">${fmtG(r.g)} g<small>dry powder</small></td>` : `<td class="g">${fmtG(r.g)} g dye</td><td class="ml">${r.strength ? fmtMl(r.ml) + ' ml' : '–'}<small>${r.strength ? esc(strengthLabel(r.strength)) : 'no usable stock'}</small>${r.warn === 'under' ? '<span class="warn-cell">under ' + fmt(S().minMl) + ' ml</span>' : r.warn === 'over' ? '<span class="warn-cell">over ' + fmt(S().maxMl) + ' ml</span>' : ''}</td>`}
     </tr>`).join('')}</tbody></table>`;
   }
@@ -269,7 +262,7 @@
     const passSec = ps.length ? `<div class="section"><h3>Passes</h3>
       ${parent ? `<p class="lineage">Split from <a href="#runs/${encodeURIComponent(parent._id)}">${nameWrap(runTitle(parent))}</a> as part ${run.splitFrom.part + 1} of ${run.splitFrom.of}. The passes before the split are shared.</p>` : ''}
       ${ps.map((p, i) => passHtml(run, p, i, !own.has(p._id))).join('')}
-      ${ps.length > 1 || (ps.length && ps[0].kind !== 'colourway' && (ps[0].tweak && Object.keys(ps[0].tweak).length)) ? `<p class="small">Colour as one pass: <b>${nameWrap(nameOf(resultMix(run)))}</b></p>` : ''}
+      ${ps.length > 1 || (ps.length && ps[0].kind !== 'colourway' && (ps[0].tweak && Object.keys(ps[0].tweak).length)) ? `<p class="small">Colour as one pass: <b>${nameWrap(DC.nameOf(resultMix(run)))}</b></p>` : ''}
     </div>` : '';
     const kidSec = kids.length ? `<div class="section"><h3>Split into ${kids.length} parts</h3>${kids.map(k => runRow(k, false)).join('')}</div>` : '';
     const acts = `<div class="section"><h3>Notes</h3><div class="field"><textarea id="run-notes" data-id="${esc(run._id)}" aria-label="Notes" placeholder="Who it was for, what you'd change next time">${esc(run.notes || '')}</textarea></div>
@@ -332,11 +325,11 @@
   const dyeOptions = cur => DYES.map(d => `<option value="${d.no}" ${d.no === cur ? 'selected' : ''}>${esc(d.code)} · ${esc(d.no)} ${esc(d.name)}</option>`).join('');
   function dyeRows(which, dyes) {
     const rows = Object.entries(dyes).sort((a, b) => DC.idx(a[0]) - DC.idx(b[0]));
-    return rows.map(([no, v]) => `<div class="dyerow"><select data-dye="${which}" data-old="${no}" aria-label="Dye">${dyeOptions(no)}</select><input data-dos="${which}" data-no="${no}" inputmode="decimal" value="${dosNum(v)}" aria-label="DOS ${dosSign()} for ${esc(code(no))}"><button type="button" class="x" data-act="dye-del" data-which="${which}" data-no="${no}" aria-label="Remove ${esc(code(no))}">×</button></div>`).join('')
+    return rows.map(([no, v]) => `<div class="dyerow"><select data-dye="${which}" data-old="${no}" aria-label="Dye">${dyeOptions(no)}</select><input data-dos="${which}" data-no="${no}" inputmode="decimal" value="${v}" aria-label="DOS % for ${esc(code(no))}"><button type="button" class="x" data-act="dye-del" data-which="${which}" data-no="${no}" aria-label="Remove ${esc(code(no))}">×</button></div>`).join('')
       + `<button type="button" class="btn quiet" data-act="dye-add" data-which="${which}">+ Add a dye</button>`;
   }
   function recipeDatalist() {
-    return `<datalist id="recipe-names">${[...allRecipes().values()].map(r => `<option value="${esc(nameOf(r.dyes))}">`).join('')}</datalist>`;
+    return `<datalist id="recipe-names">${[...allRecipes().values()].map(r => `<option value="${esc(DC.nameOf(r.dyes))}">`).join('')}</datalist>`;
   }
   function planForm(run) {
     if (!F || F.runId !== (run ? run._id : null)) F = startForm(run);
@@ -345,9 +338,9 @@
     const kindSeg = seg('kind', [['mix', 'Recipe'], ['colourway', 'Colourway'], ['gradient', 'Gradient'], ['powder', 'Dry powder (speckle)']], p.kind);
     let what = '';
     if (p.kind === 'mix' || p.kind === 'powder') {
-      what = `<div class="field"><span>Start from a recipe</span><input list="recipe-names" id="f-recipe" placeholder="e.g. ${exampleName()}" value="${esc(nameOf(p.base))}" autocomplete="off" aria-label="Recipe name"></div>${recipeDatalist()}
-        <p class="label">Base recipe, DOS ${dosSign()}</p>${dyeRows('base', p.base)}
-        <p class="label" style="margin-top:12px">Tweak with other dyes, DOS ${dosSign()}</p>${dyeRows('tweak', p.tweak)}
+      what = `<div class="field"><span>Start from a recipe</span><input list="recipe-names" id="f-recipe" placeholder="e.g. M100_C400_Y200" value="${esc(DC.nameOf(p.base))}" autocomplete="off" aria-label="Recipe name"></div>${recipeDatalist()}
+        <p class="label">Base recipe, DOS %</p>${dyeRows('base', p.base)}
+        <p class="label" style="margin-top:12px">Tweak with other dyes, DOS %</p>${dyeRows('tweak', p.tweak)}
         <p class="namepreview">${nameWrap(planTitle(p))}</p>`;
     } else if (p.kind === 'colourway') {
       const cws = allColourways();
@@ -356,7 +349,7 @@
     } else {
       const gd = p.gradient;
       what = `<div class="inline"><label class="field"><span>Dye</span><select id="f-gno">${dyeOptions(gd.no)}</select></label><label class="field"><span>Yarn per step, g</span><input id="f-gg" inputmode="decimal" value="${gd.g}"></label></div>
-        <label class="field"><span>Steps, DOS ${dosSign()} (comma separated)</span><input id="f-gsteps" value="${esc(gd.steps.map(dosNum).join(', '))}"></label>`;
+        <label class="field"><span>Steps, DOS % (comma separated)</span><input id="f-gsteps" value="${esc(gd.steps.join(', '))}"></label>`;
     }
     const yarnSec = F.isNew ? `<h3>Yarn</h3><div class="seg">${seg('source', [['stock', 'From my stock'], ['brought', 'Brought to me']], F.source)}</div>
       ${F.source === 'stock' ? `<div class="inline"><label class="field"><span>Yarn (only yarn with skeins to dye)</span><select id="f-yarn"><option value="">Choose yarn</option>${stockYarns.map(c => `<option value="${esc(c)}" ${c === F.yarn ? 'selected' : ''}>${esc(YARN[c].name)} · ${esc(c)} · ${DC.toDye(stockOf(c), retainOf(c))} to dye</option>`).join('')}</select></label>
@@ -407,10 +400,10 @@
     const refresh = (all) => { if (all) { const y = scrollY; viewRuns(route()); scrollTo(0, y); } else { $('#f-amounts').innerHTML = planAmounts(); const sv = $('#split-view'); if (sv && F.plan.split) sv.innerHTML = F.plan.split.sections?.length ? splitBlock(F.plan.split, F.plan.cw.slots, null) : ''; const np = form.querySelector('.namepreview'); if (np) np.innerHTML = nameWrap(planTitle(F.plan)); } };
     form.addEventListener('input', e => {
       const t = e.target, p = F.plan;
-      if (t.dataset.dos) { const v = readDos(t.value); p[t.dataset.dos][t.dataset.no] = v; refresh(); }
+      if (t.dataset.dos) { const v = num(t.value); p[t.dataset.dos][t.dataset.no] = v; refresh(); }
       else if (t.id === 'f-weight') { F.weight = t.value; if (p.split) redrawSplit(); refresh(); }
       else if (t.id === 'f-gg') { p.gradient.g = num(t.value); refresh(); }
-      else if (t.id === 'f-gsteps') { p.gradient.steps = t.value.split(/[,;\s]+/).map(readDos).filter(x => x > 0); refresh(); }
+      else if (t.id === 'f-gsteps') { p.gradient.steps = t.value.split(/[,;\s]+/).map(num).filter(x => x > 0); refresh(); }
       else if (t.id === 'f-skeins') F.skeins = Math.max(0, Math.round(num(t.value)));
       else if (t.id === 'f-ytext') F.yarnText = t.value;
       else if (t.id === 'f-owner') F.owner = t.value;
@@ -422,7 +415,7 @@
     });
     form.addEventListener('change', e => {
       const t = e.target, p = F.plan;
-      if (t.id === 'f-recipe') { const d = recipeByName(t.value); if (d) { p.base = d; refresh(true); } else if (t.value.trim()) toast('That name does not match the dye codes. Use e.g. ' + exampleName() + '.'); }
+      if (t.id === 'f-recipe') { const d = recipeByName(t.value); if (d) { p.base = d; refresh(true); } else if (t.value.trim()) toast('That name does not match the dye codes. Use e.g. M100_C400_Y200.'); }
       else if (t.dataset.dye) { const which = t.dataset.dye, old = t.dataset.old, v = p[which][old]; delete p[which][old]; p[which][t.value] = (p[which][t.value] || 0) + v; refresh(true); }
       else if (t.id === 'f-cw') { const c = cwById(t.value); p.cw = c ? { id: c.id, name: c.name, slots: JSON.parse(JSON.stringify(c.slots)) } : null; p.split = null; refresh(true); }
       else if (t.id === 'f-gno') { p.gradient.no = t.value; refresh(); }
@@ -439,7 +432,7 @@
     const leftOpts = Object.keys(q.kind === 'colourway' ? (q.colourway?.slots || []).reduce((a, s) => DC.add(a, s.dyes), {}) : mix);
     return `<article class="runcard"><div class="head">${bob(q.kind === 'colourway' ? cwSwatch(q.colourway?.slots) : swatchOf(mix), true)}<div><h2>${pass ? 'Edit pass' : 'Log a pass'}</h2><p>${nameWrap(passTitle(q))} on ${esc(yarnLine(run))}</p></div></div>
       <form id="logform" class="section" autocomplete="off">
-        ${q.kind !== 'colourway' && !run.plan && !pass ? `<p class="label">What went in the pot, DOS ${dosSign()}</p>${dyeRows('base', q.base)}<div class="seg" style="margin-top:8px">${seg('lkind', [['mix', 'Dissolved'], ['powder', 'Dry powder (speckle)']], q.kind)}</div>` : ''}
+        ${q.kind !== 'colourway' && !run.plan && !pass ? `<p class="label">What went in the pot, DOS %</p>${dyeRows('base', q.base)}<div class="seg" style="margin-top:8px">${seg('lkind', [['mix', 'Dissolved'], ['powder', 'Dry powder (speckle)']], q.kind)}</div>` : ''}
         <label class="field" style="max-width:200px"><span>Date</span><input type="date" id="l-date" value="${esc(q.date || today())}"></label>
         <p class="label">Acid</p><div class="seg">${seg('acid', [['soak', 'In the soak water'], ['pot', 'In the pot with the dye'], ['after', 'After adding dye']], q.acid)}</div>
         <p class="label">Temperature</p><div class="seg">${seg('temp', [['cold', 'Cold start'], ['luke', 'Lukewarm'], ['warm', 'Warm']], q.temp)}</div>
@@ -505,7 +498,7 @@
     else if (r.id === 'cw-new' || r.mode === 'edit') detail = cwEditor(r.id === 'cw-new' ? null : cwById(r.id));
     else if (isCw && r.id !== 'colourways') detail = cwDetail(cwById(r.id));
     const has = !!detail;
-    main.innerHTML = `<div class="page-head"><div><h1>Recipes</h1><p>A recipe is its dye mix. Names give the DOS in ${dosSign()}: ${nameOf({ '643': 0.1 })} is ${dosText(0.1)} Magenta.</p></div>${tabs}</div>
+    main.innerHTML = `<div class="page-head"><div><h1>Recipes</h1><p>A recipe is its dye mix. Names give mg of dye per 100 g of yarn: M100 is 0.1 % Magenta.</p></div>${tabs}</div>
       <div class="panes ${has ? 'has-detail' : ''}"><div class="list">${list}</div><div class="detail">${has ? '<a class="btn quiet back" href="#recipes">← Recipes</a>' + detail : `<section class="sheet"><div class="body"><p class="muted">Pick a recipe to see its amounts at any yarn weight and every run that used it.</p></div></section>`}</div></div>`;
     wireRecipe();
   }
@@ -514,17 +507,17 @@
   const inCube = d => Object.keys(d).every(k => ['643', '624', '601'].includes(k)) && AX.m.includes(d['643'] || 0) && AX.c.includes(d['624'] || 0) && AX.y.includes(d['601'] || 0);
   function cubeList(cur) {
     const has = new Set(REF.recipes.map(DC.ridOf));
-    const cell = (m, c) => { const d = DC.clean({ '643': m, '624': c, '601': cubeY }); const rid = DC.ridOf(d); if (!rid || !has.has(rid)) return '<span class="cell-empty"></span>'; return `<a href="#recipes/${encodeURIComponent('r:' + rid)}" ${cur === 'r:' + rid ? 'aria-current="true"' : ''} aria-label="${esc(nameOf(d))}" title="${esc(nameOf(d))}">${bob(swatchOf(d))}</a>`; };
+    const cell = (m, c) => { const d = DC.clean({ '643': m, '624': c, '601': cubeY }); const rid = DC.ridOf(d); if (!rid || !has.has(rid)) return '<span class="cell-empty"></span>'; return `<a href="#recipes/${encodeURIComponent('r:' + rid)}" ${cur === 'r:' + rid ? 'aria-current="true"' : ''} aria-label="${esc(DC.nameOf(d))}" title="${esc(DC.nameOf(d))}">${bob(swatchOf(d))}</a>`; };
     const extra = REF.recipes.filter(d => !inCube(d));
-    return `<p class="label">Sun Yellow</p><div class="seg small">${AX.y.map(y => `<button type="button" data-cubey="${y}" aria-pressed="${y === cubeY}">${y ? 'Y' + dosNum(y) : 'no Y'}</button>`).join('')}</div>
-      <div class="cube" role="grid" aria-label="Cube recipes at Y${dosNum(cubeY)}"><span class="ax corner">M ↓ C →</span>${AX.c.map(c => `<span class="ax">C${dosNum(c)}</span>`).join('')}
-      ${AX.m.map(m => `<span class="ax">M${dosNum(m)}</span>${AX.c.map(c => cell(m, c)).join('')}`).join('')}</div>
+    return `<p class="label">Sun Yellow</p><div class="seg small">${AX.y.map(y => `<button type="button" data-cubey="${y}" aria-pressed="${y === cubeY}">${y ? 'Y' + DC.units(y) : 'no Y'}</button>`).join('')}</div>
+      <div class="cube" role="grid" aria-label="Cube recipes at Y${DC.units(cubeY)}"><span class="ax corner">M ↓ C →</span>${AX.c.map(c => `<span class="ax">C${DC.units(c)}</span>`).join('')}
+      ${AX.m.map(m => `<span class="ax">M${DC.units(m)}</span>${AX.c.map(c => cell(m, c)).join('')}`).join('')}</div>
       <p class="guess">Swatch colours are on-screen guesses, not your dyed swatches.</p>
       ${extra.length ? `<div class="group-title"><span>Pastels and others</span><span>${extra.length}</span></div>${extra.map(d => recipeRow(d, cur)).join('')}` : ''}`;
   }
   function recipeRow(d, cur, note) {
     const rid = DC.ridOf(d);
-    return `<a class="card-row" href="#recipes/${encodeURIComponent('r:' + rid)}" ${cur === 'r:' + rid ? 'aria-current="true"' : ''}>${bob(swatchOf(d))}<span class="txt"><span class="name">${nameWrap(nameOf(d))}</span>${note ? `<span class="meta">${esc(note)}</span>` : ''}</span></a>`;
+    return `<a class="card-row" href="#recipes/${encodeURIComponent('r:' + rid)}" ${cur === 'r:' + rid ? 'aria-current="true"' : ''}>${bob(swatchOf(d))}<span class="txt"><span class="name">${nameWrap(DC.nameOf(d))}</span>${note ? `<span class="meta">${esc(note)}</span>` : ''}</span></a>`;
   }
   function runsWith(rid) {
     return [...D.run.values()].filter(run => {
@@ -547,7 +540,7 @@
     const d = DC.parseRid(rid); if (!Object.keys(d).length) return '<p class="empty">Unknown recipe.</p>';
     const s = S(), w = recipeWeight ?? s.yarn, rec = allRecipes().get(rid);
     const runs = runsWith(rid), warn = exhaustWarnings(d);
-    return `<article class="runcard"><div class="head">${bob(swatchOf(d), true)}<div><h2>${nameWrap(nameOf(d))}</h2><p>${Object.entries(d).sort((a, b) => DC.idx(a[0]) - DC.idx(b[0])).map(([no, v]) => esc(code(no)) + ' ' + esc(dye(no).name) + ' ' + dosText(v)).join(' · ')}</p><p class="small muted">${rec?.builtin ? 'Built in' : rec?.own ? 'Saved by you' : 'From your runs, not saved'}</p></div></div>
+    return `<article class="runcard"><div class="head">${bob(swatchOf(d), true)}<div><h2>${nameWrap(DC.nameOf(d))}</h2><p>${Object.entries(d).sort((a, b) => DC.idx(a[0]) - DC.idx(b[0])).map(([no, v]) => esc(code(no)) + ' ' + esc(dye(no).name) + ' ' + pct(v)).join(' · ')}</p><p class="small muted">${rec?.builtin ? 'Built in' : rec?.own ? 'Saved by you' : 'From your runs, not saved'}</p></div></div>
       <div class="section">${warn.map(x => `<p class="warnline">${x}</p>`).join('')}<div class="inline"><label class="field" style="max-width:180px"><span>Yarn weight, g</span><input id="r-weight" inputmode="decimal" value="${w}"></label></div><div id="r-amounts">${amountsTable(DC.colourRows(d, w, s))}</div>
         <div class="actions"><button class="btn primary" data-act="plan-with" data-rid="${esc(rid)}">Plan a run with this</button><button class="btn" data-act="tweak" data-rid="${esc(rid)}">Tweak into a new recipe</button>${!rec?.builtin && !rec?.own ? `<button class="btn" data-act="save-recipe" data-rid="${esc(rid)}">Save to my recipes</button>` : ''}${rec?.own ? `<button class="btn quiet danger" data-act="del-recipe" data-id="${esc(rec.own._id)}">Remove from my recipes</button>` : ''}</div></div>
       <div class="section"><h3>Runs with this colour</h3>${runs.map(r => runRow(r, false)).join('') || '<p class="empty">No runs yet.</p>'}</div></article>`;
@@ -555,8 +548,8 @@
   let RE = null;
   function recipeEditor() {
     if (!RE) RE = { dyes: ls.get('dc2-tweak', null) || {} }; ls.set('dc2-tweak', null);
-    const name = nameOf(RE.dyes), rid = DC.ridOf(RE.dyes), exists = rid && allRecipes().get(rid);
-    return `<article class="runcard"><div class="head"><div><h2>New recipe</h2><p>Choose dyes and their DOS in ${dosSign()}. The name follows from the mix.</p></div></div>
+    const name = DC.nameOf(RE.dyes), rid = DC.ridOf(RE.dyes), exists = rid && allRecipes().get(rid);
+    return `<article class="runcard"><div class="head"><div><h2>New recipe</h2><p>Choose dyes and their DOS in %. The name follows from the mix.</p></div></div>
       <form id="recipeform" class="section">${dyeRows('re', RE.dyes)}<p class="namepreview" id="re-name">${nameWrap(name || 'Add a dye')}</p>${exists ? `<p class="small muted">This mix already exists: <a href="#recipes/${encodeURIComponent('r:' + rid)}">open it</a>.</p>` : ''}</form>
       <div class="section"><div class="actions" style="margin-top:0"><button class="btn primary" data-act="re-save" ${!name || exists ? 'disabled' : ''}>Save recipe</button><a class="btn quiet" href="#recipes/mine">Cancel</a></div></div></article>`;
   }
@@ -569,7 +562,7 @@
   function cwDetail(c) {
     if (!c) return '<p class="empty">Unknown colourway.</p>';
     const s = S(), w = recipeWeight ?? s.yarn;
-    const groups = DC.colourwayShares(c.slots, w, null).map((x, i) => ({ title: 'Colour ' + (i + 1), name: nameOf(x.dyes) + ' · ' + x.repeats + ' repeat' + (x.repeats === 1 ? '' : 's'), g: x.g, swatch: swatchOf(x.dyes), rows: DC.colourRows(x.dyes, x.g, s) }));
+    const groups = DC.colourwayShares(c.slots, w, null).map((x, i) => ({ title: 'Colour ' + (i + 1), name: DC.nameOf(x.dyes) + ' · ' + x.repeats + ' repeat' + (x.repeats === 1 ? '' : 's'), g: x.g, swatch: swatchOf(x.dyes), rows: DC.colourRows(x.dyes, x.g, s) }));
     const runs = [...D.run.values()].filter(r => r.plan?.cw?.name === c.name || passesOf(r).some(p => p.colourway?.name === c.name));
     return `<article class="runcard"><div class="head">${bob(cwSwatch(c.slots), true)}<div><h2>${esc(c.name)}</h2><p>${c.slots.length} colours on one skein · ${c.builtin ? 'built in' : 'yours'}</p></div></div>
       <div class="section"><label class="field" style="max-width:180px"><span>Yarn weight, g</span><input id="r-weight" inputmode="decimal" value="${w}"></label><div id="r-amounts">${groupsHtml(groups)}</div>
@@ -578,11 +571,7 @@
   }
   let CE = null;
   function cwEditor(c) {
-    if (!CE || CE.from !== (c?.id || 'new')) CE = { from: c?.id || 'new', unit: dosUnit(), id: c?.own ? c.id : null, name: c?.own ? c.name : c ? c.name + ' copy' : '', slots: (c ? JSON.parse(JSON.stringify(c.slots)) : []).map(s => ({ name: nameOf(s.dyes), repeats: s.repeats })) };
-    if (CE.unit !== dosUnit()) { // the unit was changed while this was open: rewrite the names in the new one
-      for (const s of CE.slots) { const d = recipeByName(s.name, CE.unit); if (d) s.name = nameOf(d); }
-      CE.unit = dosUnit();
-    }
+    if (!CE || CE.from !== (c?.id || 'new')) CE = { from: c?.id || 'new', id: c?.own ? c.id : null, name: c?.own ? c.name : c ? c.name + ' copy' : '', slots: (c ? JSON.parse(JSON.stringify(c.slots)) : []).map(s => ({ name: DC.nameOf(s.dyes), repeats: s.repeats })) };
     while (CE.slots.length < 6) CE.slots.push({ name: '', repeats: 0 });
     return `<article class="runcard"><div class="head"><div><h2>${CE.id ? 'Change colourway' : 'New colourway'}</h2><p>Up to six recipes on one skein. Each colour's share of the yarn is its repeats over all repeats.</p></div></div>
       <form id="cwform" class="section" autocomplete="off"><label class="field"><span>Name</span><input id="ce-name" value="${esc(CE.name)}"></label>${recipeDatalist()}
@@ -591,10 +580,10 @@
   }
   function wireRecipe() {
     const rw = $('#r-weight');
-    if (rw) rw.addEventListener('input', () => { recipeWeight = num(rw.value); const r = route(); const box = $('#r-amounts'); if (r.id.startsWith('r:')) box.innerHTML = amountsTable(DC.colourRows(DC.parseRid(r.id.slice(2)), recipeWeight, S())); else { const c = cwById(r.id); const s = S(); box.innerHTML = groupsHtml(DC.colourwayShares(c.slots, recipeWeight, null).map((x, i) => ({ title: 'Colour ' + (i + 1), name: nameOf(x.dyes), g: x.g, swatch: swatchOf(x.dyes), rows: DC.colourRows(x.dyes, x.g, s) }))); } });
+    if (rw) rw.addEventListener('input', () => { recipeWeight = num(rw.value); const r = route(); const box = $('#r-amounts'); if (r.id.startsWith('r:')) box.innerHTML = amountsTable(DC.colourRows(DC.parseRid(r.id.slice(2)), recipeWeight, S())); else { const c = cwById(r.id); const s = S(); box.innerHTML = groupsHtml(DC.colourwayShares(c.slots, recipeWeight, null).map((x, i) => ({ title: 'Colour ' + (i + 1), name: DC.nameOf(x.dyes), g: x.g, swatch: swatchOf(x.dyes), rows: DC.colourRows(x.dyes, x.g, s) }))); } });
     const rf = $('#recipeform');
     if (rf) {
-      rf.addEventListener('input', e => { const t = e.target; if (t.dataset.dos === 're') { RE.dyes[t.dataset.no] = readDos(t.value); $('#re-name').innerHTML = nameWrap(nameOf(RE.dyes) || 'Add a dye'); } });
+      rf.addEventListener('input', e => { const t = e.target; if (t.dataset.dos === 're') { RE.dyes[t.dataset.no] = num(t.value); $('#re-name').innerHTML = nameWrap(DC.nameOf(RE.dyes) || 'Add a dye'); } });
       rf.addEventListener('change', e => { const t = e.target; if (t.dataset.dye === 're') { const v = RE.dyes[t.dataset.old]; delete RE.dyes[t.dataset.old]; RE.dyes[t.value] = (RE.dyes[t.value] || 0) + v; viewRecipes(route()); } else if (t.dataset.dos === 're') viewRecipes(route()); });
     }
     const cf = $('#cwform');
@@ -650,9 +639,6 @@
         <p class="small muted">Keep the file somewhere safe. Clearing the browser's site data deletes everything stored here.</p>
         <label class="field" style="margin-top:14px"><span>Import a file from this app or from the old dye calculator</span><input type="file" id="imp" accept=".json,application/json"></label>
         <p class="small muted">Records with the same id are replaced, so importing the same file twice does not duplicate anything.</p><p id="imp-msg" class="small" role="status">${esc(importMsg)}</p>
-      </div></section>
-      <section class="sheet"><header><h2>Depth of shade (DOS)</h2><p>The unit for every DOS you see or type, and for recipe names. ${dosText(0.1)} Magenta is ${nameOf({ '643': 0.1 })}. Stock strengths stay in %.</p></header><div class="body">
-        <div class="seg">${seg('dosUnit', Object.entries(DC.DOS_UNITS).map(([k, u]) => [k, 'DOS ' + u.sign]), dosUnit())}</div>
       </div></section>
       <section class="sheet"><header><h2>Stock strengths and volumes</h2><p>Each amount uses the strength whose volume lands closest to the comfortable range; near-ties go to the main stock. Every strength is mixed straight from powder.</p></header><div class="body">
         <div class="inline">
@@ -714,7 +700,7 @@
   main.addEventListener('input', e => {
     const t = e.target; if (!F?.p) return;
     if (t.id === 'l-c') F.p.tempC = t.value; else if (t.id === 'l-water') F.p.water = t.value; else if (t.id === 'l-notes') F.p.notes = t.value;
-    else if (t.dataset.dos === 'base' && $('#logform')) F.p.base[t.dataset.no] = readDos(t.value);
+    else if (t.dataset.dos === 'base' && $('#logform')) F.p.base[t.dataset.no] = num(t.value);
   });
   main.addEventListener('click', async e => {
     const b = e.target.closest('button,[data-act]'); if (!b) return;
@@ -722,7 +708,6 @@
     // segmented choices
     if (b.dataset.seg) {
       const name = b.dataset.seg, v = b.dataset.v;
-      if (name === 'dosUnit') { await save({ ...(D.settings.get('settings') || { _id: 'settings', type: 'settings' }), dosUnit: v }); const y = scrollY; viewSettings(); scrollTo(0, y); toast('Saved.'); return; }
       if (b.dataset.pass) { const p = D.pass.get(b.dataset.pass); if (p) { await save({ ...p, [name === 'q-exhaust' ? 'exhaust' : 'rinse']: v }); toast('Saved.'); render(); } return; }
       if ($('#planform') && F?.plan) {
         if (name === 'kind') { const old = F.plan; F.plan = blankPlan(v); if ((v === 'mix' || v === 'powder') && (old.kind === 'mix' || old.kind === 'powder')) { F.plan.base = old.base; F.plan.tweak = old.tweak; } }
@@ -757,13 +742,13 @@
       case 'reject': { const run = D.run.get(id); await save({ ...run, rejected: !run.rejected }); rerender(); break; }
       case 'delete-run': { const run = D.run.get(id); if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Tap again to delete'; return; } for (const pid of run.passes || []) await drop(pid); await drop(id); toast('Run deleted.'); go('runs'); break; }
       case 'split-run': await splitRun(D.run.get(id), b); break;
-      case 'save-result': { const run = D.run.get(id); const m = resultMix(run); await save({ _id: 'recipe:' + DC.ridOf(m), type: 'recipe', dyes: m }); toast('Saved as ' + nameOf(m) + '.'); rerender(); break; }
+      case 'save-result': { const run = D.run.get(id); const m = resultMix(run); await save({ _id: 'recipe:' + DC.ridOf(m), type: 'recipe', dyes: m }); toast('Saved as ' + DC.nameOf(m) + '.'); rerender(); break; }
       case 'plan-with': ls.set('dc2-prefill', { kind: 'mix', base: DC.parseRid(b.dataset.rid) }); F = null; go('runs', 'new'); break;
       case 'plan-cw': { const c = cwById(id); ls.set('dc2-prefill', { cw: { id: c.id, name: c.name, slots: c.slots } }); F = null; go('runs', 'new'); break; }
       case 'tweak': ls.set('dc2-tweak', DC.parseRid(b.dataset.rid)); RE = null; go('recipes', 'new'); break;
       case 'save-recipe': { const d = DC.parseRid(b.dataset.rid); await save({ _id: 'recipe:' + b.dataset.rid, type: 'recipe', dyes: d }); toast('Saved.'); rerender(); break; }
       case 'del-recipe': await drop(id); toast('Removed.'); rerender(); break;
-      case 're-save': { const d = DC.clean(RE.dyes); const rid = DC.ridOf(d); await save({ _id: 'recipe:' + rid, type: 'recipe', dyes: d }); RE = null; toast('Saved ' + nameOf(d) + '.'); go('recipes', 'r:' + rid); break; }
+      case 're-save': { const d = DC.clean(RE.dyes); const rid = DC.ridOf(d); await save({ _id: 'recipe:' + rid, type: 'recipe', dyes: d }); RE = null; toast('Saved ' + DC.nameOf(d) + '.'); go('recipes', 'r:' + rid); break; }
       case 'ce-save': await saveCw(); break;
       case 'del-cw': if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Tap again to delete'; return; } await drop(id); go('recipes', 'colourways'); break;
       case 'sk': { const c = b.dataset.c; await setStock(c, stockOf(c) + +b.dataset.d); const pos = scrollY; viewYarn(); scrollTo(0, pos); break; }
@@ -826,7 +811,7 @@
     toast('Split into ' + n + ' runs. Each can get its own next pass.'); render();
   });
   async function saveCw() {
-    const slots = []; for (const s of CE.slots) { if (!s.name.trim()) continue; const d = recipeByName(s.name, CE.unit); if (!d) { toast('Could not read “' + s.name + '”. Use names like ' + exampleName() + '.'); return; } slots.push({ dyes: d, repeats: s.repeats || 1 }); }
+    const slots = []; for (const s of CE.slots) { if (!s.name.trim()) continue; const d = recipeByName(s.name); if (!d) { toast('Could not read “' + s.name + '”. Use names like M100_C400_Y200.'); return; } slots.push({ dyes: d, repeats: s.repeats || 1 }); }
     if (!CE.name.trim()) { toast('Give the colourway a name.'); return; }
     if (!slots.length) { toast('Add at least one colour.'); return; }
     const id = CE.id || 'colourway:' + Date.now().toString(36);
