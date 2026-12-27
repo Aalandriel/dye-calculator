@@ -8,7 +8,8 @@
     minWeigh: 0.1,                   // smallest weighable powder, g
     lo: 10, hi: 100,                 // comfortable volume, ml
     minMl: 1, maxMl: 500,            // never under / never over, ml
-    yarn: 100                        // default yarn weight, g
+    yarn: 100,                       // default yarn weight, g
+    dosUnit: 'permille'              // how DOS is shown and typed, also in names
   };
 
   // ---------- dyes and recipe names (rules 9–11) ----------
@@ -24,11 +25,14 @@
     for (const [n, v] of Object.entries(dyes || {})) { const x = r6(+v); if (x > 0) o[n] = x; }
     return o;
   };
-  const units = v => String(r6(v * 1000));            // DOS % -> mg per 100 g
-  function nameOf(dyes) {
+  // DOS is always stored in %. It is shown and typed in the unit from Settings (rule 10).
+  const DOS_UNITS = { permille: { sign: '‰', perPercent: 10 }, percent: { sign: '%', perPercent: 1 } };
+  const units = (dos, unit) => String(r6(dos * DOS_UNITS[unit].perPercent));
+  const fromUnits = (v, unit) => r6(v / DOS_UNITS[unit].perPercent);
+  function nameOf(dyes, unit) {
     const d = clean(dyes);
     const keys = Object.keys(d).sort((a, b) => idx(a) - idx(b));
-    return keys.map(n => (BYNO[n]?.code || 'D' + n) + units(d[n])).join('_');
+    return keys.map(n => (BYNO[n]?.code || 'D' + n) + units(d[n], unit)).join(' ');
   }
   const idx = n => { const i = ORDER.indexOf(n); return i < 0 ? 900 + +n : i; };
   // identity is the mix, never the name (rule 11)
@@ -41,20 +45,24 @@
     for (const p of String(rid || '').split(',')) { if (!p) continue; const [a, b] = p.split(':'); o[a] = +b; }
     return o;
   }
-  // parse a name in the current format (thousandths). Returns null if a code is unknown.
-  function parseName(name, scale = 1000) {
-    if (typeof name !== 'string') return null;
-    const n = name.replace(/^Cube_([0-9.]+)_([0-9.]+)_([0-9.]+)$/, 'M$1_C$2_Y$3');
-    if (!/^([A-Z]+[0-9.]+)(_[A-Z]+[0-9.]+)*$/.test(n)) return null;
+  // Reads parts such as ['M1', 'C0.5']. Returns null if one is not a letter code and a number.
+  function parseParts(parts, perPercent) {
     const byCode = Object.fromEntries(DYES.filter(d => d.code).map(d => [d.code, d.no]));
     const o = {};
-    for (const part of n.split('_')) {
-      const m = part.match(/^([A-Z]+)([0-9.]+)$/), no = byCode[m[1]] || (m[1] === 'K' ? '639' : null);
+    for (const part of parts) {
+      const m = part.match(/^([A-Z]+)(\d*\.?\d+)$/), no = m && (byCode[m[1]] || (m[1] === 'K' ? '639' : null));
       if (!no) return null;
-      if (+m[2]) o[no] = r6(+m[2] / scale);
+      if (+m[2]) o[no] = r6(+m[2] / perPercent);
     }
     return o;
   }
+  // Reads a name such as "M1 C2 Y4". Names with underscores (M100_C200) used another unit, so they are
+  // refused rather than read as a far stronger or weaker dye.
+  const parseName = (name, unit) =>
+    parseParts(String(name ?? '').trim().toUpperCase().replace(/,/g, '.').split(/\s+/), DOS_UNITS[unit].perPercent);
+  // Names in the old calculator's export: M100_C400_Y200 or Cube_100_400_200, at the given scale.
+  const parseOldName = (name, scale) => typeof name !== 'string' ? null
+    : parseParts(name.replace(/^Cube_([0-9.]+)_([0-9.]+)_([0-9.]+)$/, 'M$1_C$2_Y$3').split('_'), scale);
   const add = (a, b, k = 1) => {
     const o = { ...a };
     for (const [n, v] of Object.entries(b || {})) o[n] = r6((o[n] || 0) + v * k);
@@ -223,7 +231,7 @@
     }
     const byName = name => {
       if (!name) return null;
-      const a = parseName(name, 1000), b = parseName(name, 10);
+      const a = parseOldName(name, 1000), b = parseOldName(name, 10);
       if (a && known.has(ridOf(a))) return a;
       if (b && known.has(ridOf(b))) return b;
       return a;
@@ -290,7 +298,7 @@
   }
 
   root.DC = { DEFAULTS, setDyes, get DYES() { return DYES; }, get BYNO() { return BYNO; }, get ORDER() { return ORDER; },
-    clean, nameOf, ridOf, parseRid, parseName, add, units, idx,
+    clean, nameOf, ridOf, parseRid, parseName, add, DOS_UNITS, units, fromUnits, idx,
     dyeG, mlOf, strengths, pickStrength, amount, colourRows, batches,
     colourwayShares, gradientRows, rng, skeinLength, drawSplit, splitExpected,
     passMix, runMix, superwash, toDye, importOld, mixColour };
