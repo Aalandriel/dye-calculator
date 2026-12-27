@@ -33,6 +33,10 @@ Repository Settings > Pages > Build and deployment: Deploy from a branch, branch
 
 `android/` holds a native Android app for phone and tablet, still in its first stage. See [android/README.md](android/README.md).
 
+## Working on it
+
+`CLAUDE.md` has the rules and commands, for people as well as for Claude Code. `docs/` has the product brief, design, spec, decisions and what comes next.
+
 ## Licence
 
 GNU GPL 3.0, see `LICENSE`. PouchDB in `vendor/` is Apache 2.0, which is compatible with GPL 3.0.
