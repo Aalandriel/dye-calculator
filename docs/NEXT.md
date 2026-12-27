@@ -9,14 +9,12 @@ Update this file in the pull request that finishes or adds something.
 
 ## Web app, now
 
-1. **Per mille names**: the branch `web-promille-names`, which this work builds on.
-2. **Dye journal look and the new Recipes tab**: the branch `journal-look-web`, see [DESIGN.md](DESIGN.md). Then her changes after trying it on the phone and tablet, and her own version of the bobbin drawing.
-3. **Searchable yarn field**: built on the branch `recipe-picker`, not merged. Its recipe field is replaced by the picker in `journal-look-web`. The yarn field needs adapting to the new look first.
-4. **Sync** between her devices, see Android step 5 for the open questions. Until then each browser keeps its own records, and moving them means export and import.
+1. **Her changes after trying the new look** on the phone and tablet, and her own version of the bobbin drawing.
+2. **Sync** between her devices, see Android step 5 for the open questions. Until then each browser keeps its own records, and moving them means export and import.
 
 ## Android, when it resumes
 
-Starts when she is happy with the web app, and follows its design. First bring the branch up to date with the web app.
+Starts when she is happy with the web app, and follows its design. Probably from scratch: the parked branch is there to look things up in.
 
 1. **Try it on her phone** over USB and fix what that shows.
 2. **Saving and import**: keep the documents in [DECISIONS.md](DECISIONS.md) on the device, unchanged, so they can sync later. Import and export the web app's JSON file. The other settings editable, and the DOS unit moved into the settings document.

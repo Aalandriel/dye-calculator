@@ -346,7 +346,13 @@
   function recipeDatalist() {
     return `<datalist id="recipe-names">${[...allRecipes().values()].map(r => `<option value="${esc(nameOf(r.dyes))}">`).join('')}</datalist>`;
   }
-  const pickerFace = p => { const has = !!DC.ridOf(p.base); return `${bob(has ? swatchOf(p.base) : '#eee')}<span class="txt"><b>${has ? nameWrap(nameOf(p.base)) : 'Choose a recipe'}</b><span class="small muted">${has ? dyeList(DC.clean(p.base)) : 'or add dyes below'}</span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>`; };
+  const pickerFace = p => { const has = !!DC.ridOf(p.base); return `${bob(has ? swatchOf(p.base) : '#eee')}<span class="txt"><b>${has ? nameWrap(nameOf(p.base)) : 'Choose a recipe'}</b><span class="small muted">${has ? dyeList(DC.clean(p.base)) : 'or add dyes below'}</span></span>${chevron}`; };
+  const chevron = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+  const yarnFacts = y => [y.code, y.g ? y.g + ' g skein' : '', y.m ? y.m + ' m/100 g' : '', { yes: 'superwash', part: 'part superwash', no: 'not superwash' }[DC.superwash(y.comp)]].filter(Boolean).join(' · ');
+  function yarnPicker(label) {
+    const y = YARN[F.yarn], none = F.source === 'stock' ? ['Choose yarn', 'only yarn with skeins to dye'] : ['Not a CWC yarn', 'choose one, or describe it below'];
+    return `<div class="picker"><p class="label" style="margin:0 0 4px">${label}</p><button type="button" class="btn" data-act="yarn-open" aria-haspopup="dialog" aria-expanded="false"><span class="txt"><b>${y ? esc(y.name) : none[0]}</b><span class="small muted">${y ? esc(yarnFacts(y)) : none[1]}</span></span>${chevron}</button></div>`;
+  }
   function planForm(run) {
     if (!F || F.runId !== (run ? run._id : null)) F = startForm(run);
     const p = F.plan, s = S();
@@ -368,9 +374,9 @@
         <label class="field"><span>Steps, DOS ${dosSign()} (comma separated)</span><input id="f-gsteps" value="${esc(gd.steps.map(dosNum).join(', '))}"></label>`;
     }
     const yarnSec = F.isNew ? `<h3>Yarn</h3><div class="seg">${seg('source', [['stock', 'From my stock'], ['brought', 'Brought to me']], F.source)}</div>
-      ${F.source === 'stock' ? `<div class="inline"><label class="field"><span>Yarn (only yarn with skeins to dye)</span><select id="f-yarn"><option value="">Choose yarn</option>${stockYarns.map(c => `<option value="${esc(c)}" ${c === F.yarn ? 'selected' : ''}>${esc(YARN[c].name)} · ${esc(c)} · ${DC.toDye(stockOf(c), retainOf(c))} to dye</option>`).join('')}</select></label>
-        <label class="field" style="flex:0 0 120px"><span>Skeins from stock</span><input id="f-skeins" inputmode="numeric" value="${F.skeins}"></label></div>${stockYarns.length ? '' : '<p class="small muted">No yarn with skeins to dye. Add stock under Yarn, or choose Brought to me.</p>'}`
-      : `<div class="inline"><label class="field"><span>Whose yarn</span><input id="f-owner" value="${esc(F.owner)}" placeholder="Name"></label><label class="field"><span>Yarn (any CWC yarn)</span><select id="f-yarn"><option value="">Not a CWC yarn</option>${REF.yarns.map(y => `<option value="${esc(y[0])}" ${y[0] === F.yarn ? 'selected' : ''}>${esc(y[1])} · ${esc(y[0])}</option>`).join('')}</select></label></div>
+      ${F.source === 'stock' ? `${yarnPicker('Yarn')}
+        <label class="field" style="max-width:180px"><span>Skeins from stock</span><input id="f-skeins" inputmode="numeric" value="${F.skeins}"></label>${stockYarns.length ? '' : '<p class="small muted">No yarn with skeins to dye. Add stock under Yarn, or choose Brought to me.</p>'}`
+      : `<label class="field" style="max-width:320px"><span>Whose yarn</span><input id="f-owner" value="${esc(F.owner)}" placeholder="Name"></label>${yarnPicker('Yarn')}
         <label class="field"><span>Or describe the yarn</span><input id="f-ytext" value="${esc(F.yarnText)}" placeholder="e.g. her undyed sock yarn, 75/25"></label>`}` : '';
     const weightField = p.kind === 'gradient' ? '' : `<label class="field" style="max-width:180px"><span>Yarn weight, g</span><input id="f-weight" inputmode="decimal" value="${F.weight}"></label>`;
     return `<article class="sheet"><div class="head"><div><h2>${F.isNew ? 'Plan a run' : F.hasPasses ? 'Plan the next pass' : 'Change the plan'}</h2>${!F.isNew ? `<p>${nameWrap(runTitle(D.run.get(F.runId)))}</p>` : ''}</div></div>
@@ -434,7 +440,7 @@
       if (t.dataset.dye) { const which = t.dataset.dye, old = t.dataset.old, v = p[which][old]; delete p[which][old]; p[which][t.value] = (p[which][t.value] || 0) + v; refresh(true); }
       else if (t.id === 'f-cw') { const c = cwById(t.value); p.cw = c ? { id: c.id, name: c.name, slots: JSON.parse(JSON.stringify(c.slots)) } : null; p.split = null; refresh(true); }
       else if (t.id === 'f-gno') { p.gradient.no = t.value; refresh(); }
-      else if (t.id === 'f-yarn') { F.yarn = t.value; if (p.split && YARN[t.value] && !p.split.mPer100) { p.split.mPer100 = YARN[t.value].m; redrawSplit(); } refresh(true); }
+
       else if (t.id === 's-bal') { p.split.balance = t.checked; redrawSplit(); refresh(); }
     });
   }
@@ -623,30 +629,63 @@
       <div class="section"><h3>Runs with this colour</h3>${runs.map(r => runRow(r, false)).join('') || '<p class="empty">No runs yet.</p>'}</div></article>`;
   }
 
-  // ---------- the recipe picker in Plan a run ----------
+  // ---------- the recipe and yarn pickers in Plan a run ----------
+  function openPop(button, label, search, found) {
+    button.setAttribute('aria-expanded', 'true');
+    button.insertAdjacentHTML('afterend', `<div class="pop" role="dialog" aria-label="${label}"><div class="pop-head">${search}</div>${found}</div>`);
+    $('.pop input').focus({ preventScroll: true }); $('.pop').scrollIntoView({ block: 'nearest' });
+  }
   function openPicker(button) {
-    PK = { q: '', dyes: [] }; button.setAttribute('aria-expanded', 'true');
-    button.insertAdjacentHTML('afterend', `<div class="pop" role="dialog" aria-label="Choose a recipe"><div class="pop-head">${searchField('pick-q', 'Search recipes', 'Search, e.g. ' + exampleName(), '')}</div><div id="pick-found">${foundHtml(PK, DC.ridOf(F.plan.base), true)}</div></div>`);
-    $('#pick-q').focus({ preventScroll: true }); $('.pop').scrollIntoView({ block: 'nearest' });
+    PK = { q: '', dyes: [] };
+    openPop(button, 'Choose a recipe', searchField('pick-q', 'Search recipes', 'Search, e.g. ' + exampleName(), ''), `<div id="pick-found">${foundHtml(PK, DC.ridOf(F.plan.base), true)}</div>`);
+  }
+  function openYarn(button) {
+    PK = { q: '' };
+    openPop(button, 'Choose a yarn', searchField('yarn-q', 'Search yarn', 'Name, code, fibre or weight', ''), `<div class="results" id="yarn-found">${yarnFound()}</div>`);
+  }
+  // Grouped by weight, thinnest first. From stock lists only yarn with skeins to dye.
+  const YARN_WEIGHTS = ['Lace', '4 ply / sock', 'Sport', 'DK', 'Aran', 'Chunky'];
+  const weightRank = w => { const i = YARN_WEIGHTS.indexOf(w); return i < 0 ? YARN_WEIGHTS.length : i; };
+  function yarnFound() {
+    const words = PK.q.toLowerCase().split(/\s+/).filter(Boolean), stock = F.source === 'stock';
+    const left = y => DC.toDye(stockOf(y.code), retainOf(y.code));
+    const rows = REF.yarns.map(y => YARN[y[0]]).filter(y => (!stock || left(y) > 0 || y.code === F.yarn) && words.every(w => `${y.code} ${y.name} ${y.comp} ${y.weight}`.toLowerCase().includes(w)))
+      .sort((a, b) => weightRank(a.weight) - weightRank(b.weight) || a.weight.localeCompare(b.weight));
+    const row = (code, name, facts, note) => `<button type="button" class="card-row" data-act="yarn-pick" data-c="${esc(code)}" aria-pressed="${code === F.yarn}"><span class="txt"><span class="name">${esc(name)}</span><span class="meta">${esc(facts)}</span></span>${note ? `<span class="meta">${note}</span>` : ''}</button>`;
+    const html = rows.map((y, i) => (y.weight !== rows[i - 1]?.weight ? `<p class="group-title">${esc(y.weight || 'Other')}</p>` : '') + row(y.code, y.name, yarnFacts(y), left(y) > 0 ? left(y) + ' to dye' : '')).join('');
+    return (!stock && !words.length ? row('', 'Not a CWC yarn', 'describe it below the yarn field') : '') + html
+      || `<p class="empty">${stock ? 'No yarn with skeins to dye matches.' : 'No CWC yarn matches. Close this and describe it below.'}</p>`;
   }
   function closePicker() {
-    PK = null; $('.pop')?.remove();
-    const b = $('[data-act="pick-open"]'); if (b) { b.setAttribute('aria-expanded', 'false'); b.focus({ preventScroll: true }); }
+    const b = $('.picker [aria-expanded="true"]'); PK = null; $('.pop')?.remove();
+    if (b) { b.setAttribute('aria-expanded', 'false'); b.focus({ preventScroll: true }); }
   }
-  function pickRecipe(dyes) {
-    F.plan.base = dyes; PK = null;
-    const y = scrollY; viewRuns(route()); scrollTo(0, y); $('[data-act="pick-open"]').focus({ preventScroll: true });
+  // after a choice: draw the form again, and stay where you were
+  function picked(act) {
+    PK = null;
+    const y = scrollY; viewRuns(route()); scrollTo(0, y); $(`[data-act="${act}"]`).focus({ preventScroll: true });
   }
-  document.addEventListener('pointerdown', e => { if (PK && !e.target.closest('.picker')) closePicker(); });
+  function pickRecipe(dyes) { F.plan.base = dyes; picked('pick-open'); }
+  function pickYarn(c) {
+    const split = F.plan.split; F.yarn = c;
+    if (split && YARN[c] && !split.mPer100) { split.mPer100 = YARN[c].m; redrawSplit(); }
+    picked('yarn-open');
+  }
+  document.addEventListener('pointerdown', e => { if (PK && !e.target.closest('.picker')?.contains($('.pop'))) closePicker(); });
   main.addEventListener('input', e => {
     if (e.target.id === 'recipe-q') { RL.q = e.target.value; showFound(false); }
     else if (e.target.id === 'pick-q') { PK.q = e.target.value; showFound(true); }
+    else if (e.target.id === 'yarn-q') { PK.q = e.target.value; $('#yarn-found').innerHTML = yarnFound(); $('#yarn-found').scrollTop = 0; }
   });
   main.addEventListener('keydown', e => {
     if (e.key === 'Escape' && PK) { e.preventDefault(); closePicker(); }
-    if (e.key !== 'Enter' || !['recipe-q', 'pick-q'].includes(e.target.id)) return;
-    e.preventDefault(); // Enter takes the first recipe found
-    if (e.target.value.trim()) $(e.target.id === 'pick-q' ? '.pop .results .card-row' : '.list .results .card-row')?.click();
+    const box = e.target.closest('.pop, .find'); if (!box) return;
+    const rows = [...box.querySelectorAll('.results .card-row')], search = box.querySelector('.search input');
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && (e.target === search || rows.includes(e.target))) { // up and down through the list
+      e.preventDefault(); const to = rows.indexOf(e.target) + (e.key === 'ArrowDown' ? 1 : -1);
+      if (to === -1) search.focus(); else rows[to]?.focus();
+    }
+    if (e.key === 'Enter' && e.target === search) { e.preventDefault(); if (search.value.trim()) rows[0]?.click(); } // the first one found
   });
 
   let RE = null;
@@ -845,6 +884,8 @@
       case 'prep-toggle': { const run = D.run.get(id); if (!run) return; if (!run.plan) { toast('Plan this run first.'); return; } await save({ ...run, prepare: !run.prepare, poured: run.prepare ? {} : run.poured || {} }); toast(run.prepare ? 'Taken out of Prepare.' : 'Sent to Prepare.'); rerender(); break; }
       case 'find-clear': { const inPicker = !!b.closest('.pop'), B = inPicker ? PK : RL; B.q = ''; B.dyes = []; showFound(inPicker); const q = $(inPicker ? '#pick-q' : '#recipe-q'); q.value = ''; q.focus(); break; }
       case 'pick-open': PK ? closePicker() : openPicker(b); break;
+      case 'yarn-open': PK ? closePicker() : openYarn(b); break;
+      case 'yarn-pick': pickYarn(b.dataset.c); break;
       case 'pick': pickRecipe(DC.parseRid(b.dataset.rid)); break;
       case 'pour': { const run = D.run.get(id); const p = { ...(run.poured || {}) }; p[b.dataset.k] = !p[b.dataset.k]; await save({ ...run, poured: p }); rerender(); break; }
       case 'mix': mixed[b.dataset.k] = !mixed[b.dataset.k]; ls.set('dc2-mixed', mixed); rerender(); break;
