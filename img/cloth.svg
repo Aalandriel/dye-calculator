@@ -1,0 +1,22 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'>
+<filter id='a' x='0' y='0' width='1' height='1'>
+<feTurbulence type='fractalNoise' baseFrequency='.05 .75' numOctaves='2' seed='2' stitchTiles='stitch'/>
+<feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 .6 0 0 0 -.3'/>
+</filter>
+<filter id='b' x='0' y='0' width='1' height='1'>
+<feTurbulence type='fractalNoise' baseFrequency='.75 .05' numOctaves='2' seed='5' stitchTiles='stitch'/>
+<feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 .6 0 0 0 -.3'/>
+</filter>
+<filter id='c' x='0' y='0' width='1' height='1'>
+<feTurbulence type='fractalNoise' baseFrequency='.05 .75' numOctaves='2' seed='9' stitchTiles='stitch'/>
+<feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .9 0 0 -.45'/>
+</filter>
+<filter id='d' x='0' y='0' width='1' height='1'>
+<feTurbulence type='fractalNoise' baseFrequency='.75 .05' numOctaves='2' seed='7' stitchTiles='stitch'/>
+<feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .9 0 0 -.45'/>
+</filter>
+<rect width='180' height='180' filter='url(#a)'/>
+<rect width='180' height='180' filter='url(#b)'/>
+<rect width='180' height='180' filter='url(#c)'/>
+<rect width='180' height='180' filter='url(#d)'/>
+</svg>
