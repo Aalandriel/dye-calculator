@@ -1,0 +1,4 @@
+gradlew text eol=lf
+*.bat -text
+*.json text eol=lf
+*.jar binary
