@@ -31,6 +31,10 @@ Repository Settings > Pages > Build and deployment: Deploy from a branch, branch
 - `data/ref.json`: reference data: a starter set of acid dyes, cube recipes, built-in colourways and the CWC yarn list (no prices).
 - `vendor/`: PouchDB 9.0.0 (Apache 2.0), shipped here so the app never loads code from another site.
 
+## Working on it
+
+`CLAUDE.md` has the rules and commands, for people as well as for Claude Code. `docs/` has the product brief, design, spec, decisions and what comes next. A native Android app is planned for later; its first stage is parked on a branch.
+
 ## Licence
 
 GNU GPL 3.0, see `LICENSE`. PouchDB in `vendor/` is Apache 2.0, which is compatible with GPL 3.0.
